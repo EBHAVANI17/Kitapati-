@@ -1,0 +1,29 @@
+{
+  "name": "mitti",
+  "version": "3.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One golden day of childhood in an Indian village: a 3D story game for phones, with an optional online village.",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w server & npm run dev -w web",
+    "build": "npm run typecheck && npm run build -w web && npm run build -w server",
+    "start": "npm start -w server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "e2e": "npm run e2e -w web"
+  },
+  "overrides": {
+    "glob": "^15.0.20",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.0"
+    }
+  }
+}

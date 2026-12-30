@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+**/dist
+.git
+android
+blender
+tools
+**/test-results
+**/playwright-report
+.env*
+!web/.env.development

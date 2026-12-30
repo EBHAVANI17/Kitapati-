@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# One web service (game, API and live village) and its database, on free plans to try it out.
+# Free databases are deleted after a limited time: choose a paid plan before real children play.
+databases:
+  - name: mitti-db
+    plan: free
+    region: singapore
+    ipAllowList: []
+services:
+  - type: web
+    name: mitti
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /ready
+    numInstances: 1 # villages live in the memory of one server
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: mitti-db, property: connectionString }
+      - key: TRUST_PROXY
+        value: "1"
