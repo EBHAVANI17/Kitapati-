@@ -2,7 +2,9 @@ import { expect, type Page } from '@playwright/test';
 
 /** Opens the game at the lightest picture setting and collects every page error (409 is the normal answer when another phone saved first). */
 export async function open(page: Page, saved: Record<string, unknown> = {}) {
-  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !m.text().includes('409')) errors.push(m.text()); }); page.on('requestfailed', r => errors.push(`failed ${r.url()}`));
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !m.text().includes('409')) errors.push(m.text()); }); 
+  // Some versions of Chromium report an answered request without a body (204) as failed afterwards.
+  const empty = new WeakSet<object>(); page.on('response', r => { if (r.status() === 204) empty.add(r.request()); }); page.on('requestfailed', r => { if (!empty.has(r)) errors.push(`failed ${r.method()} ${r.url()} ${r.failure()?.errorText}`); });
   await page.addInitScript(s => {
     (window as any).MITTI_DEBUG = { q: 0, fixed: 1, speed: 1, norender: +(localStorage.getItem("norender") ?? 4) };
     if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); for (const k in s) localStorage.setItem('mitti.' + k, JSON.stringify(s[k])); }
