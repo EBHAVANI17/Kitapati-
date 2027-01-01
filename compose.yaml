@@ -7,7 +7,7 @@ services:
     healthcheck: { test: [CMD-SHELL, pg_isready -U mitti], interval: 3s, retries: 20 }
   mitti:
     build: .
-    environment: { DATABASE_URL: postgres://mitti:mitti@db:5432/mitti }
+    environment: { DATABASE_URL: postgres://mitti:mitti@db:5432/mitti, ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}" }
     ports: ['8787:8787']
     depends_on: { db: { condition: service_healthy } }
 volumes: { db: }

@@ -22,6 +22,12 @@ const schema = z.object({
   /** A relay for voice (coturn with `use-auth-secret`). Many mobile networks need it, and with it children never see each other's network address. */
   TURN_URLS: z.string().default('').transform(list),
   TURN_SECRET: z.string().default(''),
+  /** Turns on the talking friend. Without it the game uses its built-in phrases. */
+  ANTHROPIC_API_KEY: z.string().default(''),
+  COMPANION_MODEL: z.string().default('claude-opus-5-6'),
+  /** Answers per day, for one player and for everybody together: a ceiling on cost. */
+  COMPANION_PLAYER_LIMIT: z.coerce.number().int().min(0).default(150),
+  COMPANION_TOTAL_LIMIT: z.coerce.number().int().min(0).default(2000),
   RATE_LIMIT: flag.default(true),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
 }).refine(c => c.NODE_ENV !== 'production' || !!c.DATABASE_URL, { message: 'DATABASE_URL is required in production', path: ['DATABASE_URL'] })

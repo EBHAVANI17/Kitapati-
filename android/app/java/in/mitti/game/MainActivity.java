@@ -2,9 +2,15 @@ package in.mitti.game;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -18,13 +24,17 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import org.json.JSONObject;
 
 /** Shows the game full screen. Every file comes from the app itself; only the optional online village uses the internet. */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
+    private Speech speech;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -45,6 +55,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.addJavascriptInterface(new App(), "MittiApp");
+        speech = new Speech();
+        web.addJavascriptInterface(speech, "MittiSpeech");
         web.setWebViewClient(new Files());
         web.setWebChromeClient(new Microphone());
         setContentView(web);
@@ -57,9 +69,9 @@ public class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override protected void onPause() { speech.quiet(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { speech.close(); web.destroy(); super.onDestroy(); }
 
     /** Back opens the pause menu, closes a menu, and leaves the game only from the title. */
     @Override public void onBackPressed() {
@@ -86,13 +98,83 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == 2) { if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) speech.start(); else speech.tell("mittiHeard", "denied", ""); return; }
         if (asking == null) return;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) asking.grant(asking.getResources()); else asking.deny();
         asking = null;
     }
 
+    /** The talking friend's ears and voice: the phone's own speech services. The page calls these on another thread. */
+    private class Speech extends UtteranceProgressListener implements RecognitionListener, TextToSpeech.OnInitListener {
+        private SpeechRecognizer ears;
+        private TextToSpeech voice;
+        private boolean ready;
+        private String hearing = "en-IN", text, language;
+        private int turn;
+
+        @JavascriptInterface public boolean canListen() { return SpeechRecognizer.isRecognitionAvailable(MainActivity.this); }
+        @JavascriptInterface public void listen(final String lang) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                hearing = lang;
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start(); else requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 2);
+            } });
+        }
+        @JavascriptInterface public void stop() { runOnUiThread(new Runnable() { @Override public void run() { if (ears != null) ears.stopListening(); } }); }
+        @JavascriptInterface public void speak(final String words, final String lang) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                text = words; language = lang;
+                if (voice == null) voice = new TextToSpeech(MainActivity.this, Speech.this); else if (ready) say();
+            } });
+        }
+        @JavascriptInterface public void hush() { runOnUiThread(new Runnable() { @Override public void run() { text = null; turn++; if (voice != null && ready) voice.stop(); } }); }
+
+        void start() {
+            if (!canListen()) { tell("mittiHeard", "unavailable", ""); return; }
+            if (ears != null) ears.destroy();
+            ears = SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
+            ears.setRecognitionListener(this);
+            ears.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, hearing).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName()));
+        }
+        private void say() {
+            if (text == null) return;
+            if (voice.setLanguage(Locale.forLanguageTag(language)) < TextToSpeech.LANG_AVAILABLE) { text = null; tell("mittiSpoke", "none", ""); return; }
+            voice.setPitch(1.25f); voice.setSpeechRate(.95f);
+            if (voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, String.valueOf(++turn)) != TextToSpeech.SUCCESS) tell("mittiSpoke", "none", "");
+            text = null;
+        }
+        void quiet() { if (ears != null) ears.cancel(); if (voice != null && ready) voice.stop(); }
+        void close() { if (ears != null) ears.destroy(); if (voice != null) voice.shutdown(); }
+        void tell(String to, String kind, String words) { web.evaluateJavascript("window." + to + "&&window." + to + "(" + JSONObject.quote(kind) + "," + JSONObject.quote(words) + ")", null); }
+        private void heard(String kind, Bundle b) {
+            ArrayList<String> all = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            boolean some = all != null && !all.isEmpty() && all.get(0).length() > 0;
+            if (some) tell("mittiHeard", kind, all.get(0)); else if ("final".equals(kind)) tell("mittiHeard", "silence", "");
+        }
+
+        @Override public void onInit(int status) {
+            ready = status == TextToSpeech.SUCCESS;
+            if (!ready) { voice.shutdown(); voice = null; tell("mittiSpoke", "none", ""); return; }
+            voice.setOnUtteranceProgressListener(this); say();
+        }
+        private void spoke(final String id, final String kind) { runOnUiThread(new Runnable() { @Override public void run() { if (id.equals(String.valueOf(turn))) tell("mittiSpoke", kind, ""); } }); }
+        @Override public void onStart(String id) { spoke(id, "start"); }
+        @Override public void onDone(String id) { spoke(id, "done"); }
+        @Override public void onError(String id) { spoke(id, "none"); }
+
+        @Override public void onPartialResults(Bundle b) { heard("partial", b); }
+        @Override public void onResults(Bundle b) { heard("final", b); }
+        @Override public void onError(int e) { tell("mittiHeard", e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "denied" : e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "silence" : "unavailable", ""); }
+        @Override public void onReadyForSpeech(Bundle b) { }
+        @Override public void onBeginningOfSpeech() { }
+        @Override public void onRmsChanged(float db) { }
+        @Override public void onBufferReceived(byte[] b) { }
+        @Override public void onEndOfSpeech() { }
+        @Override public void onEvent(int type, Bundle b) { }
+    }
+
     private static class App {
-        @JavascriptInterface public String version() { return "3.1"; }
+        @JavascriptInterface public String version() { return "4.0"; }
     }
 
     private class Files extends WebViewClient {

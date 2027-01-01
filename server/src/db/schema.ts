@@ -33,3 +33,8 @@ export const scores = pgTable('scores', {
   board: text().notNull(), period: date({ mode: 'string' }).notNull(), playerId: uuid('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
   score: integer().notNull(), region: text().notNull(), reachedAt: time('reached_at').notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.board, t.period, t.playerId] }), index('scores_rank_idx').on(t.board, t.period, t.score.desc(), t.reachedAt), check('scores_positive', sql`${t.score} > 0`)]);
+
+/** How many times a player talked to the friend on one day. The words themselves are never stored. */
+export const companionUse = pgTable('companion_use', {
+  day: date({ mode: 'string' }).notNull(), playerId: uuid('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }), count: integer().notNull(),
+}, t => [primaryKey({ columns: [t.day, t.playerId] })]);

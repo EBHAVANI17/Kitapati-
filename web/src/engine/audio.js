@@ -4,6 +4,9 @@ const SCALES = { andhra: [0, 2, 4, 7, 9], tamil: [0, 2, 5, 7, 9], karnataka: [0,
 const now = () => ac.currentTime, R = (a, b) => a + Math.random() * (b - a);
 let noiseBuf;
 export const setScale = id => { scale = SCALES[id] || scale; };
+/** Simple note rows that give each part of the world its own air. */
+const WORLD = { southasia: [0, 2, 4, 7, 9], eastasia: [0, 2, 5, 7, 10], southeast: [0, 1, 5, 7, 8], arab: [0, 1, 4, 5, 7], central: [0, 2, 3, 7, 8], africa: [0, 3, 5, 7, 10], mediterranean: [0, 2, 3, 5, 7], europe: [0, 2, 4, 5, 7], nordic: [0, 2, 3, 5, 9], slavic: [0, 2, 3, 7, 8], latin: [0, 3, 5, 7, 10], america: [0, 2, 4, 7, 9], oceania: [0, 2, 4, 7, 11] };
+export const setStyle = s => { scale = WORLD[s] || scale; };
 export const setNight = v => { night = v; };
 export const isMuted = () => muted;
 export function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : .9, now(), .05); }

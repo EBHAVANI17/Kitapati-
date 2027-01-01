@@ -1,3 +1,4 @@
+import type { PlaceKind } from '@mitti/shared';
 import { create } from 'zustand';
 
 export type Phase = 'loading' | 'title' | 'fly' | 'play' | 'end';
@@ -41,12 +42,18 @@ export interface UIState {
   voiceReady: boolean;
   voice: 'off' | 'on' | 'muted' | 'listen';
   speaking: boolean;
+  /** Where the child is: null in the first village. */
+  place: { kind: PlaceKind; country: string } | null;
+  exploring: boolean;
+  /** The language used for talking, for the gate signs and for place names. */
+  tongue: string;
+  companion: boolean;
 }
 
 export const useUI = create<UIState>()(() => ({
   phase: 'loading', progress: 0, failed: false, region: 'andhra', lang: 'te', who: 'girl', canResume: false, hud: false,
   task: '', taskCount: '', action: null, controls: 'all', toast: null, talk: null, advance: null, skip: null,
-  marigolds: 0, best: 0, muted: false, paused: false, free: false, hour: '0', album: false, physics: false, online: false, together: false, children: 0, voiceReady: false, voice: 'off', speaking: false,
+  marigolds: 0, best: 0, muted: false, paused: false, free: false, hour: '0', album: false, physics: false, online: false, together: false, children: 0, voiceReady: false, voice: 'off', speaking: false, place: null, exploring: false, tongue: 'en', companion: false,
 }));
 
 export const ui = () => useUI.getState();

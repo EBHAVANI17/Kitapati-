@@ -1,11 +1,13 @@
 import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Client } from '@colyseus/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Progress, Session } from '@mitti/shared';
+import { MAX_PARTS, type Progress, type Session } from '@mitti/shared';
 import { buildApp } from '../src/app';
 import { readConfig } from '../src/config';
 import { openStore, type Store } from '../src/db/client';
+import { claude, companionService, type Brain } from '../src/modules/companion';
 import { weekOf } from '../src/modules/scores';
 import { transfers } from '../src/db/schema';
 import { iceFor } from '../src/village/ice';
@@ -97,4 +99,31 @@ describe('the server', () => {
   it('is healthy and describes itself', async () => { expect((await fetch(base + '/ready')).status).toBe(200); expect((await (await call('GET', '/status')).json() as any).service).toBe('mitti'); const doc = await (await fetch(base + '/docs/json')).json() as any; expect(Object.keys(doc.paths)).toContain('/v1/save'); });
   it('limits how fast guests can be made', async () => { const s = await openStore({ DATABASE_SSL: false, PGLITE_DIR: '' }), { app } = await buildApp(readConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent' }), s).catch(e => { throw e; }); const codes = []; for (let i = 0; i < 12; i++) codes.push((await app.inject({ method: 'POST', url: '/v1/players' })).statusCode); expect(codes.filter(c => c === 201)).toHaveLength(10); expect(codes.at(-1)).toBe(429); await s.close(); });
   it('refuses to start in production without a database', () => { expect(() => readConfig({ NODE_ENV: 'production' })).toThrow(/DATABASE_URL/); });
+});
+
+describe('the talking friend', () => {
+  const heard = { text: 'Take me to Japan', lang: 'en', country: 'IN', kind: 'village' as const, date: '2027-01-01', history: [] };
+  const service = (brain: Brain, limits = { COMPANION_PLAYER_LIMIT: 3, COMPANION_TOTAL_LIMIT: 100 }) => companionService(store.db, brain, limits);
+  it('is off without a key, and says so', async () => { expect(((await (await call('GET', '/status')).json()) as { companion: boolean }).companion).toBe(false); const me = await guest(); expect((await call('POST', '/companion', me, heard)).status).toBe(503); expect((await call('POST', '/companion', undefined, heard)).status).toBe(401); });
+  it('passes on only actions that the game knows, however the answer looks', async () => {
+    const me = await guest(), box = { shape: 'box' as const, x: 0, y: 0, z: 0, w: 1, h: 999, d: 1, turn: 0, color: '#ff0000' };
+    const r = await service(async () => ({ say: ' Off we go! ', actions: [{ do: 'country', code: 'JP' }, { do: 'country', code: 'javascript:' }, { do: 'language', tag: '<b>' }, { do: 'build', name: 'tower', parts: Array(90).fill(box) }, { do: 'clear' }, { do: 'clear' }] })).answer(me.player.id, heard);
+    expect(r.say).toBe('Off we go!'); expect(r.actions.map(a => a.do)).toEqual(['country', 'build', 'clear']); const b = r.actions[1]!; expect(b.do === 'build' && b.parts.length).toBe(MAX_PARTS); expect(b.do === 'build' && b.parts[0]!.h).toBe(10);
+  });
+  it('sends the talk in order, starting with the child', async () => {
+    const me = await guest(); let seen: { role: string; content: string }[] = []; await service(async q => { seen = q.messages; return { say: 'Yes', actions: [] }; }).answer(me.player.id, { ...heard, history: [{ from: 'friend', text: 'Hello' }, { from: 'child', text: 'Hi' }, { from: 'friend', text: 'Where to?' }] });
+    expect(seen.map(m => m.role)).toEqual(['user', 'assistant', 'user']); expect(seen[2]!.content).toContain('Take me to Japan');
+  });
+  it('stops at the daily limits', async () => {
+    const me = await guest(), friend = await guest(), s = service(async () => ({ say: 'Hi', actions: [] })); for (let i = 0; i < 3; i++) await s.answer(me.player.id, heard); await expect(s.answer(me.player.id, heard)).rejects.toMatchObject({ statusCode: 429 }); await expect(s.answer(friend.player.id, heard)).resolves.toBeTruthy();
+    await expect(service(async () => ({ say: 'Hi', actions: [] }), { COMPANION_PLAYER_LIMIT: 9, COMPANION_TOTAL_LIMIT: 1 }).answer(friend.player.id, heard)).rejects.toMatchObject({ statusCode: 429 });
+  });
+  it('stays silent rather than wrong when there is no usable answer', async () => { const me = await guest(); await expect(service(async () => null).answer(me.player.id, heard)).rejects.toMatchObject({ statusCode: 503 }); });
+  it('reads Claude answers, and treats refused, cut or broken ones as no answer', async () => {
+    const answers = [{ stop_reason: 'end_turn', text: '{"say":"Hi!","actions":[{"do":"move","move":"dance"}]}' }, { stop_reason: 'refusal', text: '' }, { stop_reason: 'max_tokens', text: '{"say":"Hi' }, { stop_reason: 'end_turn', text: 'not json' }]; let body: any, headers: any;
+    const fake = createServer((req, res) => { let b = ''; req.on('data', c => { b += c; }); req.on('end', () => { body = JSON.parse(b); headers = req.headers; const a = answers.shift()!; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: a.text ? [{ type: 'text', text: a.text }] : [], stop_reason: a.stop_reason, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })); }); });
+    await new Promise<void>(r => fake.listen(0, '127.0.0.1', r)); process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+    try { const brain = claude({ ANTHROPIC_API_KEY: 'test', COMPANION_MODEL: 'some-model' }), ask = () => brain({ system: 'S', messages: [{ role: 'user', content: 'hello' }] }); expect(await ask()).toEqual({ say: 'Hi!', actions: [{ do: 'move', move: 'dance' }] }); for (let i = 0; i < 3; i++) expect(await ask()).toBeNull(); expect(headers['x-api-key'] ?? headers.authorization).toMatch(/^(Bearer )?test$/); expect(body).toMatchObject({ model: 'some-model', fallbacks: 'default', output_config: { effort: 'low', format: { type: 'json_schema' } } }); expect(body.output_config.format.schema.additionalProperties).toBe(false); }
+    finally { delete process.env.ANTHROPIC_BASE_URL; fake.close(); }
+  });
 });

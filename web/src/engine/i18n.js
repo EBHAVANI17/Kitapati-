@@ -106,7 +106,7 @@ const N = {
 let li = 0;
 export const setLang = l => { li = Math.max(0, LANGS.indexOf(l)); if (typeof document !== 'undefined') document.documentElement.lang = LANGS[li]; };
 export const lang = () => LANGS[li];
-export const t = (k, v) => { let s = (S[k] || [k])[li] || S[k][0]; if (v) for (const q in v) s = s.replace('{' + q + '}', v[q]); return s; };
+export const t = (k, v) => { const row = S[k] || [k]; let s = row[li] || row[0]; if (v) for (const q in v) s = s.replace('{' + q + '}', v[q]); return s; };
 export const regionName = id => REG[id][li];
 export const personName = n => li === 0 ? n : N[n].split(' ')[[0, 0, 1, 2, 3, 4, 5, 0][li]];
 export const allKeys = () => Object.keys(S).map(k => [k, S[k]]);

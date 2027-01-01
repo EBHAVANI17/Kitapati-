@@ -2,11 +2,17 @@
 
 **A child's day with no fixed plan: play whatever you like.**
 
-Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of childhood in an Indian village. Follow the story from the morning well to grandmother's night tale, or simply wander and choose your own games. It has seven regions and eight languages, works fully offline, and has an optional online village where friends can meet and talk.
+Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of childhood in an Indian village. Follow the story from the morning well to grandmother's night tale, or simply wander and choose your own games. Or step out into the wide world: a village, a town or a hi-tech city in any country, with a friend who listens, answers aloud and makes wishes appear. The game works offline, and has an optional online village where friends can meet and talk.
 
 <p>
 <img src="docs/images/meet.jpg" width="260" alt="A girl in a green blouse and red skirt in the village courtyard, with a friend waving behind her">
 <img src="docs/images/voice.jpg" width="260" alt="Children in front of a tiled house, with the microphone button switched on">
+</p>
+<p>
+<img src="docs/images/world-village.jpg" width="195" alt="A village in Japan with a pagoda, a fruit stall and New Year bunting">
+<img src="docs/images/world-town.jpg" width="195" alt="A town square in France with a clock tower and a fountain">
+<img src="docs/images/world-city.jpg" width="195" alt="A hi-tech city in the Emirates at night with a glowing globe">
+<img src="docs/images/world-talk.jpg" width="195" alt="The talking friend answering a wish for a rocket, which stands in the square">
 </p>
 
 ## What you can do
@@ -28,6 +34,8 @@ Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of ch
 | Free play | Skipping stones | Skip a stone across the pond |
 | Free play | Mango thieves | Catch the falling mangoes |
 | Free play | Swing | Swing higher and higher |
+| Free play | Explore the world | Visit a village, town or city in any country, by day or night, in sun, rain or snow |
+| Free play | Talk with Mitti | Say a wish aloud; the friend answers and does it |
 | Online | Village with friends | Up to eight children walk, wave and talk together |
 
 ## Regions and languages
@@ -37,11 +45,24 @@ Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of ch
 | **Regions** | Andhra & Telangana, Tamil Nadu, Karnataka, Kerala, West Bengal, Maharashtra, UP & Bihar |
 | **Languages** | English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Marathi |
 
+## The wide world
+
+| | |
+|---|---|
+| **Places** | Village, town and hi-tech city in every country, in thirteen building styles with local trees, landmarks, climate and greeting |
+| **Calendar** | Starts on 1 January 2027 and then follows the real date, with no end; New Year, Diwali, Holi, Eid, Lunar New Year, Christmas and other festivals bring out the bunting |
+| **Talking, offline** | Simple wishes in 20 languages: English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Marathi, Urdu, Spanish, French, Portuguese, German, Russian, Arabic, Chinese, Japanese, Korean, Indonesian and Swahili |
+| **Talking, online** | Free conversation in the languages that the phone's speech service and the AI model know, when the server has a Claude API key |
+| **Menus** | The eight languages above; names of countries, languages and dates appear in the chosen language wherever the phone knows it |
+
+The friend can travel, change the time and weather, dance, jump, bring things such as a car, a robot or a castle, and, online, build new things from simple shapes. Unsafe wishes are kindly declined, and a worried child is pointed to a grown-up they trust.
+
 ## Technology
 
 | Layer | Built with |
 |---|---|
 | Game | React 19, TypeScript, three.js, React Three Fiber, Rapier physics, Zustand |
+| Talking friend | Speech recognition and speech of the browser or Android; Claude API on the server (optional) |
 | Online | TanStack Query, Colyseus client, WebRTC voice |
 | Server | Node.js, Fastify, Colyseus, Zod |
 | Database | PostgreSQL with Drizzle ORM |
@@ -79,6 +100,7 @@ Needs Node 22 or newer. Development needs no database: the server runs PostgreSQ
 | Folder | What it holds |
 |---|---|
 | `web/` | The game. `src/ui` screens, `src/engine` village and story, `src/physics` seven stones, `src/online` cloud save, scores, live village, voice |
+| `web/src/world`, `web/src/companion` | Countries, calendar and offline phrases; listening, speaking and carrying out wishes |
 | `server/` | The API and live village. `src/modules` rules and queries, `src/routes.ts` addresses, `src/village` live rooms, `drizzle/` migrations |
 | `shared/` | Data shapes, limits and merge rules used by both |
 | `android/`, `blender/`, `tools/` | Android app, models, asset scripts |
@@ -96,13 +118,15 @@ The `Dockerfile` builds one image with the server and the game. It needs `DATABA
 
 Voice needs HTTPS, and a relay for many mobile networks: set `TURN_URLS` and `TURN_SECRET` (see [online play and privacy](docs/ONLINE.md)).
 
+**Talking friend.** Set `ANTHROPIC_API_KEY` on the server to allow free conversation; answers are billed to that account. `COMPANION_PLAYER_LIMIT` and `COMPANION_TOTAL_LIMIT` cap the answers per day, and `COMPANION_MODEL` chooses another model. The default model needs an account with 30-day data retention, and a declined request is retried on a fallback model. Without a key the built-in phrases answer. Read [online play and privacy](docs/ONLINE.md) first.
+
 Run one server only: villages live in its memory. Growing beyond that means adding Colyseus's Redis driver and a shared store for rate limits.
 
 The files in `web/dist` also work alone on any static host; the online button then stays hidden.
 
 ## Android
 
-`android/build.sh` packs the game into an app; its first lines list the tools it needs. Without `VITE_API_URL` the app is offline only. Updates must be signed with the same `android/mitti.keystore`, which is excluded from git: keep a private backup.
+`android/build.sh` packs the game into an app; its first lines list the tools it needs. Without `VITE_API_URL` the app has no online village or free conversation; the built-in phrases still work through the phone's own speech services. Updates must be signed with the same `android/mitti.keystore`, which is excluded from git: keep a private backup.
 
 Open-source software is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 

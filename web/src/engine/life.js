@@ -39,13 +39,13 @@ const SPOTS = [
 const PLAY = [['marbles', 0, 0], ['gilli', -3.6, -3.4], ['hide', 3.6, 2.6], ['kite', -1.6, 4.6], ['lagori', 3.8, -3.2]].map(([id, x, z]) => ({ id, x: L.GREEN.x + x, z: L.GREEN.z + z, rad: 1.4, act: 'a_play', task: 't_' + id, run: () => id === 'lagori' ? lagori() : GAMES[id]() }));
 const spots = () => S.free ? SPOTS.concat(PLAY) : SPOTS.filter(s => s.all ? S.stage > 5 : s.id !== 'skip' || S.stage !== 5);
 export function nearby() {
-  const P = S.player; if (P.carry || S.tick || S.side || S.busy) return null; const near = (x, z, r) => Math.hypot(P.pos.x - x, P.pos.z - z) < r;
+  const P = S.player; if (P.carry || S.tick || S.side || S.busy) return null; if (S.place) return S.place.near(P.pos); const near = (x, z, r) => Math.hypot(P.pos.x - x, P.pos.z - z) < r;
   const folk = S.folk.concat({ a: S.gpa, line: 'd_gpa', who: 'gpa' }, S.free || S.stage < STAGES.length - 1 ? { a: S.granny, line: 'd_gran', who: 'granny' } : []); for (const f of folk) if (near(f.a.pos.x, f.a.pos.z, 1.7)) return { act: 'a_talk', run: () => chat(f) };
   for (const s of spots()) if (near(s.x, s.z, s.rad)) return s; return null;
 }
 export function spotMarks(scene) {   // small pale diamonds over every optional activity
   const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.10).scale(1, 1.4, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.4, 1.15), fog: false }), 12); m.frustumCulled = false; scene.add(m); const M = new THREE.Matrix4();
-  return () => { const { cam } = env(), on = S.mode === 'play' && !S.cam && !S.busy && !S.side && !S.tick && !S.player.carry; m.visible = on; if (!on) return; const l = spots(); m.count = l.length; l.forEach((s, i) => { const q = Math.min(1, Math.max(0, (Math.hypot(s.x - cam.position.x, s.z - cam.position.z) - 2.5) / 3)); M.makeRotationY(S.t * 1.6).scale(v.setScalar(q)).setPosition(s.x, 1.75 + Math.sin(S.t * 2.4 + i) * .07, s.z); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; };
+  return () => { const { cam } = env(), on = S.mode === 'play' && !S.place && !S.cam && !S.busy && !S.side && !S.tick && !S.player.carry; m.visible = on; if (!on) return; const l = spots(); m.count = l.length; l.forEach((s, i) => { const q = Math.min(1, Math.max(0, (Math.hypot(s.x - cam.position.x, s.z - cam.position.z) - 2.5) / 3)); M.makeRotationY(S.t * 1.6).scale(v.setScalar(q)).setPosition(s.x, 1.75 + Math.sin(S.t * 2.4 + i) * .07, s.z); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; };
 }
 const best = (k, n) => { results.report?.(k, n); const r = store.get('rec') || {}; if (!(r[k] >= n)) { r[k] = n; store.set('rec', r); } };
 const party = (id, n = 70) => { const { fx } = env(); fx.confetti(v.copy(S.player.pos).setY(1.2).clone(), n); play('win'); };
@@ -139,7 +139,7 @@ export class Rain {
   }
   step(dt, sky, water, fx, hour) {
     const o = this.v; this.v += Math.max(-dt * .16, Math.min(dt * .30, this.to - this.v)); this.wet = Math.max(0, Math.min(1, this.wet + dt * (this.v > .15 ? .22 : -.012))); this.u.k.value = this.v; this.drops.visible = this.v > .01; G.uWet.value = this.wet; const B = this.bow.material.uniforms.k; B.value += Math.max(-dt * .1, Math.min(dt * .3, this.bowTo - B.value)); this.bow.visible = B.value > .01;
-    const s = Math.min(1, this.wet * 1.7); for (const p of this.pud) { p.m.visible = s > .05; p.m.scale.set(s, 1, s); } if (o !== this.v) { sky.rain = this.v; sky.set(hour, water); setRainSound(this.v); } if (this.wet > 0) { this.mat.uniforms.uTop.value.copy(sky.o.top); this.mat.uniforms.uHor.value.copy(sky.o.hor); }
+    const s = Math.min(1, this.wet * 1.7); for (const p of this.pud) { p.m.visible = s > .05 && !S.place; p.m.scale.set(s, 1, s); } if (o !== this.v) { sky.rain = this.v; sky.set(hour, water); setRainSound(this.v); } if (this.wet > 0) { this.mat.uniforms.uTop.value.copy(sky.o.top); this.mat.uniforms.uHor.value.copy(sky.o.hor); }
     if (this.v > .1) { const P = S.player.pos; for (let i = 0; i < 3; i++) if (Math.random() < this.v * dt * 26) { const x = P.x + rnd(-5, 5), z = P.z + rnd(-5, 5); fx.add(x, .04, z, { c: [.85, .93, 1], s: .05, k: 3, vy: .9, g: 7, l: .24, a: .7 }); } }
   }
   clear(sky, water, hour) { this.v = this.to = this.wet = this.bowTo = 0; this.bow.material.uniforms.k.value = 0; G.uWet.value = 0; sky.rain = 0; sky.set(hour, water); setRainSound(0); }

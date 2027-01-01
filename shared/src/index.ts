@@ -75,7 +75,35 @@ export type VoiceSignal = z.infer<typeof voiceSignal>;
 export const iceConfig = z.object({ iceServers: z.array(z.object({ urls: z.array(z.string()), username: z.string().optional(), credential: z.string().optional() })), iceTransportPolicy: z.enum(['all', 'relay']) });
 export type IceConfig = z.infer<typeof iceConfig>;
 
-export const status = z.object({ service: z.literal('mitti'), version: z.string(), online: z.number().int() });
+/** The talking friend. It can only answer and choose from these actions, whatever it is asked. */
+export const PLACE_KINDS = ['village', 'town', 'city'] as const;
+export const placeKind = z.enum(PLACE_KINDS);
+export type PlaceKind = z.infer<typeof placeKind>;
+export const TIMES = ['morning', 'afternoon', 'evening', 'night'] as const, WEATHERS = ['clear', 'rain', 'snow'] as const, MOVES = ['dance', 'jump', 'sit', 'wave', 'run', 'stop'] as const;
+export const THINGS = ['car', 'train', 'plane', 'rocket', 'robot', 'ball', 'cake', 'tree', 'flower', 'castle', 'fireworks'] as const;
+export const SHAPES = ['box', 'ball', 'cone', 'tube', 'dome', 'roof', 'ring'] as const;
+const metres = z.number().transform(n => Math.max(-6, Math.min(12, n))), size = z.number().transform(n => Math.max(.02, Math.min(10, Math.abs(n))));
+/** One simple solid. x, z: centre; y: height of its underside. */
+export const part = z.object({ shape: z.enum(SHAPES), x: metres, y: metres, z: metres, w: size, h: size, d: size, turn: z.number(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/) });
+export type Part = z.infer<typeof part>;
+export const MAX_PARTS = 40, MAX_ACTIONS = 5;
+export const languageTag = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/), countryCode = z.string().regex(/^[A-Z]{2}$/);
+export const action = z.discriminatedUnion('do', [
+  z.object({ do: z.literal('place'), kind: placeKind }), z.object({ do: z.literal('country'), code: countryCode }), z.object({ do: z.literal('time'), time: z.enum(TIMES) }),
+  z.object({ do: z.literal('weather'), weather: z.enum(WEATHERS) }), z.object({ do: z.literal('move'), move: z.enum(MOVES) }), z.object({ do: z.literal('bring'), thing: z.enum(THINGS) }),
+  z.object({ do: z.literal('build'), name: z.string().max(60), parts: z.array(part).min(1).max(MAX_PARTS) }), z.object({ do: z.literal('language'), tag: languageTag }), z.object({ do: z.literal('clear') }),
+]);
+export type Action = z.infer<typeof action>;
+export const companionRequest = z.object({
+  text: z.string().trim().min(1).max(300), lang: languageTag, country: countryCode, kind: placeKind, date: z.iso.date(),
+  history: z.array(z.object({ from: z.enum(['child', 'friend']), text: z.string().max(400) })).max(8),
+});
+export type CompanionRequest = z.infer<typeof companionRequest>;
+export const companionReply = z.object({ say: z.string(), actions: z.array(action) });
+export type CompanionReply = z.infer<typeof companionReply>;
+
+/** `companion` tells whether this server has a talking friend that understands free speech. */
+export const status = z.object({ service: z.literal('mitti'), version: z.string(), online: z.number().int(), companion: z.boolean().default(false) });
 export const apiError = z.object({ error: z.string(), message: z.string() });
 
 /** Joins two copies of the same childhood: the story that is further on, and the best of every record. */

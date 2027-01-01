@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Uniforms shared by every material, so one write moves the whole village.
 export const G = {
-  uTime: { value: 0 }, uWind: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, .8, .5) }, uPlayer: { value: new THREE.Vector3() }, uNight: { value: 0 }, uWet: { value: 0 },
+  uTime: { value: 0 }, uWind: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, .8, .5) }, uPlayer: { value: new THREE.Vector3() }, uNight: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 },
 };
 // Textures rendered in Blender from modelled leaves, soil and turf, shared by all materials.
 export const TEX = { uLeaf: { value: null }, uSoilT: { value: null }, uTurf: { value: null }, uMural: { value: null } };
@@ -105,7 +105,7 @@ export function makeGround(mask, region) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, G, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uMask,uSoilT,uTurf; uniform vec3 uSoil,uGa,uGb,uSunV; uniform float uTime,uNight,uWet; float gWet=0.; ${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uMask,uSoilT,uTurf; uniform vec3 uSoil,uGa,uGb,uSunV; uniform float uTime,uNight,uWet,uSnow; float gWet=0.; ${NOISE}`)
       .replace('#include <color_fragment>', `
         vec2 p=vW.xz; float n=fbm(p*.35),n2=fbm(p*1.9+4.),n3=vn(p*17.),n4=vn(p*46.); vec4 k=texture2D(uMask,p/120.+.5); if(max(abs(p.x),abs(p.y))>59.)k=vec4(0.);
         mat2 R2=mat2(.8,-.6,.6,.8); vec3 so=mix(texture2D(uSoilT,p/2.7).rgb,texture2D(uSoilT,R2*p/7.3).rgb,.38), tu=mix(texture2D(uTurf,p/2.3).rgb,texture2D(uTurf,R2*p/6.1).rgb,.35); float path=smoothstep(.34,.60,k.r+(n2-.5)*.42+(dot(so-tu,vec3(.33))-.18)*.55);
@@ -115,7 +115,7 @@ export function makeGround(mask, region) {
         float wet=smoothstep(.4,.6,k.g); vec3 mud=mix(uSoil*.42,vec3(.13,.17,.11),.45)*(.8+.4*n2); c=mix(c,mud,wet); gWet=wet*(1.-path);
         float basin=smoothstep(0.,-.55,vW.y); c=mix(c,vec3(.20,.17,.10)*(.7+.5*n2),basin); c=mix(c,c*vec3(.72,.70,.62),k.b);
         float hill=smoothstep(62.,96.,length(p)); c=mix(c,mix(uGa,uGb,.35)*vec3(.62,.80,.62),hill*.7);
-        c*=1.-uWet*mix(.16,.42,path); gWet=max(gWet,uWet*mix(.25,.62,path)*smoothstep(.35,.7,n2)); diffuseColor.rgb=c;`)
+        c*=1.-uWet*mix(.16,.42,path); gWet=max(gWet,uWet*mix(.25,.62,path)*smoothstep(.35,.7,n2)); c=mix(c,vec3(.92,.90,.88)*(.94+.1*n),uSnow*smoothstep(.1,.5,uSnow+.5*n2-.12*path-.1)*step(-.05,vW.y)); diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.16,gWet);');
   };
   return m;

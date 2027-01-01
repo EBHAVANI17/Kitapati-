@@ -11,6 +11,7 @@ import { Menu } from './ui/Menu';
 import { DayEnd } from './ui/DayEnd';
 import { Album } from './ui/Album';
 
+const Explore = lazy(() => import('./ui/Explore'));
 const Together = lazy(() => import('./ui/Together')); // the online part is downloaded only when it is opened
 
 export function App() {
@@ -27,11 +28,13 @@ export function App() {
     <div id="flash" />
     <Menu />
     <Album />
+    <WideWorld />
     <OnlineVillage />
     <Loading />
   </>;
 }
 
+const WideWorld = () => useUI(s => s.exploring) ? <Suspense><Explore /></Suspense> : null;
 const OnlineVillage = () => useUI(s => s.together) ? <Suspense><Together /></Suspense> : null;
 
 function SkipButton() {

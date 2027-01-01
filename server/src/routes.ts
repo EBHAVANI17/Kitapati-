@@ -7,20 +7,20 @@ import { ApiError } from './errors';
 import type { PlayerService } from './modules/players';
 import type { SaveService } from './modules/saves';
 import type { ScoreService } from './modules/scores';
+import type { CompanionService } from './modules/companion';
 import type { Seat } from './village/room';
-
 import { iceFor } from './village/ice';
 import type { Config } from './config';
 
-export interface Services { players: PlayerService; saves: SaveService; scores: ScoreService }
+export interface Services { players: PlayerService; saves: SaveService; scores: ScoreService; companion: CompanionService | null }
 const perMinute = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 const nothing = z.null();
 
-export const routes: FastifyPluginAsyncZod<{ services: Services; version: string; config: Config }> = async (app, { services: { players, saves, scores }, version, config }) => {
+export const routes: FastifyPluginAsyncZod<{ services: Services; version: string; config: Config }> = async (app, { services: { players, saves, scores, companion }, version, config }) => {
   const mine = { preHandler: app.signedIn };
 
   app.get('/status', { schema: { tags: ['server'], summary: 'Is the online village open?', response: { 200: api.status } } },
-    async () => ({ service: 'mitti' as const, version, online: matchMaker.stats.local.ccu }));
+    async () => ({ service: 'mitti' as const, version, online: matchMaker.stats.local.ccu, companion: !!companion }));
 
   app.post('/players', { config: perMinute(10), schema: { tags: ['player'], summary: 'Create a guest', response: { 201: api.session } } },
     async (_req, reply) => reply.code(201).send(await players.create()));
@@ -54,6 +54,10 @@ export const routes: FastifyPluginAsyncZod<{ services: Services; version: string
     async req => scores.read(req.player.id, req.params.board, req.query.period));
   app.post('/leaderboards/:board', { ...mine, config: perMinute(30), schema: { tags: ['scores'], summary: 'Send a score; only the best is kept', params: board, body: api.scoreRequest, response: { 204: nothing, 422: api.apiError } } },
     async (req, reply) => { await scores.submit(req.player.id, req.params.board, req.body.score, req.body.region); return reply.code(204).send(null); });
+
+  app.post('/companion', { ...mine, config: perMinute(20), schema: { tags: ['companion'], summary: 'Talk to the friend', body: api.companionRequest, response: { 200: api.companionReply, 429: api.apiError, 503: api.apiError } } }, async req => {
+    if (!companion) throw new ApiError(503, 'no_companion', 'The talking friend is not set up on this server.'); return companion.answer(req.player.id, req.body);
+  });
 
   app.post('/village', { ...mine, config: perMinute(20), schema: { tags: ['village'], summary: 'Take a place in a village', body: api.villageRequest, response: { 200: z.object({ seat: z.looseObject({}), voice: api.iceConfig.nullable() }) } } }, async req => {
     const { region, who, code = '' } = req.body, seat: Seat = { region, code, playerId: req.player.id, nickname: req.player.nickname, girl: who === 'girl' };

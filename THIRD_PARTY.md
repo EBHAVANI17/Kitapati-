@@ -13,6 +13,7 @@
 | [PGlite](https://github.com/electric-sql/pglite) | Embedded database for development and tests | Apache-2.0 |
 | [Drizzle ORM](https://github.com/drizzle-team/drizzle-orm) | Typed database queries and migrations | Apache-2.0 |
 | [Zod](https://github.com/colinhacks/zod) | Shared, checked data shapes | MIT |
+| [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript) | Talking friend, on the server | MIT |
 | [TanStack Query](https://github.com/TanStack/query) | Loading scores and online actions | MIT |
 | [esbuild](https://github.com/evanw/esbuild) and [tsx](https://github.com/privatenumber/tsx) | Server build and development | MIT |
 | [TypeScript](https://github.com/microsoft/TypeScript) | Type checking | Apache-2.0 |

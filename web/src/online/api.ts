@@ -34,6 +34,7 @@ export const api = {
   writeMemory: (id: string, jpeg: Blob) => request('PUT', `/memories/${id}`, jpeg),
   leaderboard: (board: shared.Board, period: shared.Period) => ask(shared.leaderboard, 'GET', `/leaderboards/${board}?period=${period}`),
   sendScore: (board: shared.Board, score: number, region: string) => request('POST', `/leaderboards/${board}`, { score, region }),
+  companion: (q: shared.CompanionRequest) => ask(shared.companionReply, 'POST', '/companion', q),
   enterVillage: async (region: string, who: string, code?: string) => await (await request('POST', '/village', { region, who, code })).json() as { seat: any; voice: shared.IceConfig | null },
   makeVillageCode: async () => (await (await request('POST', '/village/code')).json() as { code: string }).code,
 };

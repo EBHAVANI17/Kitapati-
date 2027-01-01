@@ -18,7 +18,7 @@ export function initInput(canvas) {
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (K[k]) input.keys[K[k]] = 0; if (k === 'e' || k === 'enter') input.held = false; });
   addEventListener('blur', () => { input.keys = {}; input.held = false; input.x = input.y = 0; }); addEventListener('contextmenu', e => e.preventDefault());
 }
-export const axis = () => { const k = input.keys, x = input.x + (k.r || 0) - (k.l || 0), y = input.y + (k.d || 0) - (k.u || 0), m = Math.max(1, Math.hypot(x, y)); return [x / m, y / m]; };
+export const axis = () => { const k = input.keys, x = input.x + (k.r || 0) - (k.l || 0), y = input.y + (k.d || 0) - (k.u || 0) - (input.run || 0), m = Math.max(1, Math.hypot(x, y)); return [x / m, y / m]; };
 
 let taskKey = null;
 /** Text is kept as keys so that changing language mid-game re-translates it. */

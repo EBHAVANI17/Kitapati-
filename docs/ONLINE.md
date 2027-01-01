@@ -2,7 +2,7 @@
 
 The online village is off until a child turns it on, and the screen asks them to check with a grown-up first.
 
-**Kept on the server:** a random nickname such as "Peacock 42", the saved day, album pictures (which show only the game), best scores with the chosen region, and when the player was last seen. **Never asked for:** name, age, email, phone number, location. The server log records network addresses, as web servers do; hosting providers may too.
+**Kept on the server:** a random nickname such as "Peacock 42", the saved day, album pictures (which show only the game), best scores with the chosen region, the number of AI answers used each day, and when the player was last seen. **Never asked for:** name, age, email, phone number, location. The server log records network addresses, as web servers do; hosting providers may too.
 
 - **No written chat and no typed names.** Children see each other walk, wave and cheer.
 - **Voice is for friends only.** It exists only in villages joined with a six-character code; the server refuses it in the open village. It is off until a child taps the microphone and agrees, and it can be muted or stopped at any time. Leaving the village switches the microphone off; hiding or pausing the game silences it.
@@ -11,7 +11,19 @@ The online village is off until a child turns it on, and the screen asks them to
 - **Two phones:** each save names the copy it was based on. If another phone saved first, the server refuses and returns the newer copy; the game then joins the two, keeping the later chapter and the best scores.
 - **Deleting** removes the player and everything linked to them at once. Guests not seen for a year are removed automatically, and weekly scores after eight weeks.
 
+## The talking friend
+
+- **It is a computer friend.** It is off until a child taps Talk, reads what happens to their words and is asked to check with a grown-up.
+- **Listening** is done by the speech service of the phone or browser, which may send the sound to its maker. The game never receives or keeps the sound.
+- **Simple wishes** are understood on the phone. Nothing is sent.
+- **Free conversation** exists only if the server has a Claude API key. The words, the last few lines of the talk, the language, country, kind of place and date in the game go through the server to Anthropic, which writes the answer. No player number or nickname is included. The server stores only how many answers each player had that day; Anthropic keeps requests under its own retention terms.
+- **Safety:** unsafe wishes are refused on the phone before anything is sent. The AI is told to keep to child-friendly talk, never to ask for personal details and to point a worried child to a trusted grown-up. The game carries out only a fixed list of actions, checked on both sides.
+
 ## Known limits
+
+- An AI can still say something wrong or unsuitable. Before offering free conversation to children, read Anthropic's usage policies and its guidance for products used by minors, and add the grown-up checks they ask for.
+- The translations, in menus and in speech, have not been reviewed by native speakers.
+- Which languages can be heard and spoken depends on the phone. Where one is missing, the child can type and read.
 
 - A code is the only key to a voice village: anyone who has it can join and talk. There is no block or report button yet.
 - Direct voice connections fail on some mobile networks. Set up a relay before relying on voice; [coturn](https://github.com/coturn/coturn) with `use-auth-secret` works.

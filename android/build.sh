@@ -7,7 +7,7 @@ set -e; cd "$(dirname "$0")"; : "${ANDROID_JAR:?path to android.jar}"; OUT=${OUT
 (cd ../web && VITE_API_URL="${VITE_API_URL:-none}" npx vite build --outDir "$W/dist" --emptyOutDir > /dev/null); mkdir -p "$W/assets" "$W/cls"; mv "$W/dist" "$W/assets/web"; rm -f "$W"/assets/web/sw.js "$W"/assets/web/workbox-*.js
 unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS; javac -nowarn -source 8 -target 8 -classpath "$ANDROID_JAR" -d "$W/cls" app/java/in/mitti/game/MainActivity.java 2>&1 | grep -v "^warning\|^Note\|warnings\?$" || true
 dalvik-exchange --dex --min-sdk-version=26 --output="$W/classes.dex" "$W/cls"
-cp app/AndroidManifest.xml "$W/"; [ -n "$VITE_API_URL" ] || sed -i "/RECORD_AUDIO\|MODIFY_AUDIO\|hardware.microphone/d" "$W/AndroidManifest.xml"
+cp app/AndroidManifest.xml "$W/"
 aapt package -f -M "$W/AndroidManifest.xml" -S app/res -A "$W/assets" -I "${RES_JAR:-$ANDROID_JAR}" -0 glb -0 webp -0 woff2 -F "$W/raw.apk"
 (cd "$W" && aapt add raw.apk classes.dex > /dev/null); zipalign -f -p 4 "$W/raw.apk" "$W/al.apk"
 # The signing key and its password stay out of git. Losing them means the app can never be updated.

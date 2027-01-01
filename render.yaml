@@ -20,3 +20,5 @@ services:
         fromDatabase: { name: mitti-db, property: connectionString }
       - key: TRUST_PROXY
         value: "1"
+      - key: ANTHROPIC_API_KEY # optional: free conversation with the talking friend
+        sync: false

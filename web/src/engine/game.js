@@ -7,10 +7,18 @@ import { physics } from '../physics/bridge';
 import { lagori } from '../physics/lagoriGame';
 import { visitors } from './visitors.js';
 import { live } from '../online/hooks';
+import { Place, START } from './place.js';
+import { Things } from './things.js';
+import { MODELS } from '../world/models';
+import { COUNTRIES, country, countryName, snowy } from '../world/countries';
+import { festival, hourOf, worldDate } from '../world/calendar';
+import { greeting } from '../world/styles';
+import { w } from '../world/words';
+import { speak } from '../companion/speech';
 import { REGIONS } from './regions.js';
 import * as L from './layout.js';
 import { t, setLang, lang, personName } from './i18n.js';
-import { startAudio, play, setMuted, isMuted, setNight, setScale, setVolumes, hush } from './audio.js';
+import { startAudio, play, setMuted, isMuted, setNight, setScale, setStyle, setVolumes, hush } from './audio.js';
 import { G, Post, Mirror, TEX, loadTextures } from './engine.js';
 import { Actor, Beast } from './actor.js';
 import { World, Sky, Particles, prepare } from './world.js';
@@ -64,7 +72,7 @@ const hold = (a, name, s, bone, p, ro = [0, 0, 0]) => { const o = new THREE.Mesh
 // ---------- people ----------
 function addActor(kind, look, x, z, ry, opt) { const a = new Actor(chars[kind], kind, look, opt); a.pos.set(x, 0, z); a.ry = ry; world.group.add(a.obj); S.actors.push(a); return a; }
 function buildWorld(id) {
-  const R = REGIONS.find(x => x.id === id); S.region = R; if (world) world.dispose(); S.actors = []; S.follow = []; S.trail = null;
+  S.things?.clear(); S.place = S.friend = null; if (S.things) S.things.lying = S.things.snowTo = 0; if (ui().place) setUI({ place: null }); const R = REGIONS.find(x => x.id === id); S.region = R; if (world) world.dispose(); S.actors = []; S.follow = []; S.trail = null;
   world = new World(scene, geo, chars, R, S.hq); scene.fog.color.set(0xffffff); sky.set(S.hour, world.water.material); setScale(id);
   makePlayer(); S.amma = addActor('amma', R.amma, L.AMMA.x, L.AMMA.z, .1); S.granny = addActor('granny', R.granny, -3.1, -4.45, .1); S.granny.pose = 'sit'; S.granny.pos.y = -.26; S.gpa = addActor('gpa', R.gpa, L.CART.x + 1.95, L.CART.z - 1.1, 1.9);
   const skins = [0xb27b55, 0xc9966f, 0xa2704c], alt = [[0x3f6f9c, 0x2f6b45, 0x2f5578], [0xe8a13a, 0x9a2f6b, 0x2f8f6a], [0xe2a922, 0x9c2b36, 0xc98f18]];
@@ -124,7 +132,7 @@ async function runFrom(i) {
 }
 async function roam() {
   const my = S.run = Symbol(); S.free = true; S.stage = 99; S.target = null; seatGranny();
-  while (S.run === my) { let q; setTask(S.taskKey = 't_free', S.taskN = ''); await until(() => { if (S.busy || S.side) return false; q = nearby(); setAct(q ? q.act : null); setTask(q && q.task ? q.task : 't_free'); if (q && input.act) { input.act = false; return true; } input.act = false; }); setAct(null); await q.run(); }
+  while (S.run === my) { let q; const idle = () => S.place ? S.place.title() : 't_free'; setTask(S.taskKey = idle(), S.taskN = ''); await until(() => { if (S.busy || S.side) return false; q = nearby(); setAct(q ? q.act : null); setTask(q && q.task ? q.task : idle()); if (q && input.act) { input.act = false; return true; } input.act = false; }); setAct(null); await q.run(); }
 }
 function finish() { S.run = null; store.set('save', null); S.mode = 'end'; setUI({ phase: 'end', hud: false, best: S.best, marigolds: S.gold.size }); }
 
@@ -142,8 +150,8 @@ function goldUI() { setUI({ marigolds: S.gold.size }); }
 
 // ---------- what the title screen, menus and album can ask for ----------
 export const resume = () => { const s = store.get('save'); if (!s) return; s.stage = chapterIndex(s.at); if (S.region.id !== s.region || S.who !== s.who) { S.who = s.who; buildWorld(s.region); titlePose(); setUI({ region: s.region, who: s.who }); } begin(s); };
-export const chooseRegion = id => { startAudio(); play('tap'); const l = REGIONS.find(x => x.id === id).lang; setLang(l); buildWorld(id); titlePose(); setUI({ region: id, lang: l }); };
-export const chooseLang = l => { startAudio(); play('tap'); setLang(l); setUI({ lang: l }); if (S.mode !== 'title') store.set('set', { region: S.region.id, lang: l, who: S.who }); retell(); };
+export const chooseRegion = id => { startAudio(); play('tap'); const l = REGIONS.find(x => x.id === id).lang; setLang(l); buildWorld(id); titlePose(); setUI({ region: id, lang: l }); followTongue(); };
+export const chooseLang = l => { startAudio(); play('tap'); setLang(l); setUI({ lang: l }); followTongue(); if (S.mode !== 'title') store.set('set', { region: S.region.id, lang: l, who: S.who }); retell(); };
 export const chooseWho = w => { startAudio(); play('tap'); S.who = w; makePlayer(); titlePose(); setUI({ who: w }); };
 export const toggleMute = () => { startAudio(); const m = !isMuted(); setMuted(m); store.set('mute', m); setUI({ muted: m }); };
 export const choosePicture = k => { store.set('pic', k); S.lock = k !== 'auto'; S.q = { smooth: 1, fine: 3 }[k] ?? store.get('q') ?? 2; quality(); play('tap'); };
@@ -157,9 +165,51 @@ export const openAlbum = () => { startAudio(); setUI({ album: true }); };
 export const closeAlbum = () => { setUI({ album: false }); if (S.paused) hush(true); };
 export const leave = () => { unpause(); toTitle(); };
 /** Back button on Android: close what is open, else pause. False lets the app close. */
-export const back = () => { if (ui().together) { setUI({ together: false }); return true; } if (ui().album) { closeAlbum(); return true; } if (S.paused) { unpause(); return true; } if (S.mode === 'play' || S.mode === 'fly') { pause(); return true; } if (S.mode === 'end') { toTitle(); return true; } return false; };
+export const back = () => { if (ui().exploring) { setUI({ exploring: false }); return true; } if (ui().together) { setUI({ together: false }); return true; } if (ui().album) { closeAlbum(); return true; } if (S.paused) { unpause(); return true; } if (S.mode === 'play' || S.mode === 'fly') { pause(); return true; } if (S.mode === 'end') { toTitle(); return true; } return false; };
 function titlePose() { const P = S.player; P.pos.set(.05, 0, -.4); P.ry = .12; P.pose = 'wave'; S.dog.pos.set(-.75, 0, -.55); S.dog.ry = .5; S.poseT = 3.5; S.amma.pose = 'idle'; }
-export function toTitle() { live.leave?.(); S.mode = 'title'; S.run = null; S.jobs = []; S.scale = 1; S.dist = 4.3; S.tick = S.side = S.talkTo = S.target = null; S.free = S.aimOn = false; input.jump = input.act = false; S.player.obj.rotation.x = 0; for (const k of ['ring', 'gauge']) $(k).style.display = 'none'; $('count').style.opacity = 0; setControls(true); setAct(null); setTask(''); hideToast(); S.rain.clear(sky, null, 0); S.hour = S.hourTo = 0; S.busy = false; S.cam = null; S.dogStay = false; setUI({ phase: 'title', hud: false, talk: null, advance: null, skip: null, free: false, physics: false, canResume: (store.get('save')?.stage || 0) > 0 }); post.u.fade.value = 0; buildWorld(S.region.id); sky.set(0, world.water.material); titlePose(); }
+export function toTitle() { live.leave?.(); S.mode = 'title'; S.run = null; S.jobs = []; S.moves = null; S.scale = 1; S.dist = 4.3; S.tick = S.side = S.talkTo = S.target = null; S.free = S.aimOn = false; input.jump = input.act = false; S.player.obj.rotation.x = 0; for (const k of ['ring', 'gauge']) $(k).style.display = 'none'; $('count').style.opacity = 0; setControls(true); setAct(null); setTask(''); hideToast(); S.rain.clear(sky, null, 0); S.hour = S.hourTo = 0; S.busy = false; S.cam = null; S.dogStay = false; setUI({ phase: 'title', hud: false, talk: null, advance: null, skip: null, free: false, physics: false, canResume: (store.get('save')?.stage || 0) > 0 }); post.u.fade.value = 0; buildWorld(S.region.id); sky.set(0, world.water.material); titlePose(); }
+
+// ---------- the wide world ----------
+export const openExplore = () => { startAudio(); play('tap'); unpause(); setUI({ exploring: true }); };
+export const chooseTongue = tag => { S.tongue = tag; store.set('tongue', tag); setUI({ tongue: tag }); };
+/** The language of talking follows the language of the screens until the child picks another. */
+export const followTongue = () => { if (!S.tongue) setUI({ tongue: lang() }); };
+/** Goes to a village, a town or a city in any country, from the title or from free play. */
+export async function travel(kind, code) {
+  const c = country(code); if (!c || S.mode === 'fly' || S.travelling || S.side || S.tick || S.aimOn || ui().physics || S.mode === 'play' && !S.free) return false; S.travelling = true; live.leave?.(); startAudio(); store.set('place', { kind, country: code }); setUI({ exploring: false }); unpause(); const first = S.mode !== 'play';
+  S.busy = true; S.moves = null; play('whoosh'); if (!first) await fade(1); else post.u.fade.value = 1;
+  const now = worldDate(), party = festival(now, code), who = S.friends.find(f => f.following) || S.friends[1]; S.things.clear(); S.things.lying = snowy(c, now) ? .85 : 0; S.things.snowTo = 0; const old = world, dog = S.dog; dog.obj.removeFromParent(); const mate = who ? { kind: who.kind, name: who.name, look: S.region[who.kind === 'girl' ? 'girl' : 'boy'] } : S.mate; S.mate = mate; old.dispose(); S.actors = []; S.follow = []; S.trail = null; S.folk = null; S.friends = []; S.target = null;
+  const p = world = new Place(scene, geo, c, kind, S.hq, party); makePlayer(); S.player.pos.set(START.x, 0, START.z); S.player.ry = Math.PI; world.group.add(dog.obj); dog.pos.set(-1.4, 0, START.z + .6);
+  const f = addActor(mate.kind, { ...mate.look, top: 0xe8a13a }, 1.3, START.z + .4, Math.PI, { skin: 0xc9966f, scale: .96, hide: mate.kind === 'girl' ? mate.look.hide : [1, 2, 3] }); f.name = mate.name; S.friends = [f]; join(f); S.friend = f;
+  const locals = p.people.map(q => { const a = addActor(q.kind, q.look, q.x, q.z, q.ry, q.opt); a.ry = q.ry; if (q.line) p.walks.push({ a, line: q.line, leg: 1, rest: 0 }); return a; });
+  S.place = {
+    kind, code, title: () => `${countryName(code, ui().tongue)} · ${new Intl.DateTimeFormat(ui().tongue, { day: 'numeric', month: 'long', year: 'numeric' }).format(worldDate())}`,
+    near: at => { const a = locals.find(o => Math.hypot(o.pos.x - at.x, o.pos.z - at.z) < 1.7); return a ? { act: 'a_talk', run: async () => { a.busy = true; const ry = a.ry; void speak(greeting(c.lang), c.lang); await dialog(a, [greeting(c.lang)], countryName(code, ui().tongue)); a.busy = false; a.ry = ry; a.pose = 'wave'; void wait(1.6).then(() => { a.pose = 'idle'; }); } } : null; },
+  };
+  S.free = true; S.stage = 99; S.yaw = 0; S.pitch = .2; S.cam = null; S.cut = true; S.dogStay = false; S.vy = 0; S.mode = 'play'; S.rain.clear(sky, null, 0); S.hour = S.hourTo = hourOf(now); sky.set(S.hour, world.water.material); setNight(G.uNight.value); setStyle(c.style); resize(); setUI({ phase: 'play', hud: true, free: true, place: { kind, country: code }, hour: '' });
+  if (first) { S.run = null; } S.jobs = []; setUI({ talk: null, advance: null }); setTask(''); S.busy = false; void roam(); await fade(0); S.travelling = false; toast(countryName(code, ui().tongue), 2600); if (party) { S.things.fireworks(S.player.pos, 8); setTimeout(() => { if (S.place?.code === code) toast(party, 3000, true); }, 2800); } return true;
+}
+const TIME = { morning: 0, afternoon: 1.2, evening: 2.1, night: 3 };
+let still; const move = (pose, s) => { clearTimeout(still); S.moves = null; const P = S.player, all = () => [P, ...S.follow]; for (const a of all()) a.pose = 'idle'; if (!pose) return; let left = s; S.moves = dt => { left -= dt; const stop = left <= 0 || P.speed > .6 && pose !== 'run' || S.busy || S.mode !== 'play'; if (pose === 'jump') { if (!P.air && Math.random() < dt * 5) input.jump = true; } else if (pose !== 'run') for (const a of all()) a.pose = pose === 'sit' && a !== P ? 'idle' : pose; if (stop) { S.moves = null; input.run = 0; for (const a of all()) a.pose = 'idle'; } else input.run = pose === 'run' ? 1 : 0; }; };
+/** Does one thing that the friend understood. Returns false when it cannot be done here. */
+export async function act(a) {
+  if (S.mode !== 'play' || !S.free) return false; const P = S.player, here = ui().place;
+  switch (a.do) {
+    case 'place': return travel(a.kind, here?.country || 'IN');
+    case 'country': return travel(here?.kind || 'village', a.code);
+    case 'time': chooseHour(String(TIME[a.time])); return true;
+    case 'weather': S.things.snowTo = a.weather === 'snow' ? 1 : 0; S.rain.to = a.weather === 'rain' ? 1 : 0; if (a.weather === 'rain') { S.rain.wet = Math.max(S.rain.wet, .3); if (S.hourTo > 2.5) S.hour = S.hourTo = 1.5; } if (a.weather === 'clear' && S.hourTo > 2.4) S.hour = S.hourTo = 1; sky.set(S.hour, world.water.material); setNight(G.uNight.value); return true;
+    case 'move': if (a.move === 'wave') { P.wave = 2.4; return true; } move(a.move === 'stop' ? null : a.move, { dance: 9, jump: 4, sit: 20, run: 5 }[a.move]); return true;
+    case 'bring': if (a.thing === 'fireworks') { if (S.hourTo < 2) chooseHour('3'); S.things.fireworks(P.pos); return true; } return place3d(MODELS[a.thing], a.thing);
+    case 'build': return place3d(a.parts, '');
+    case 'clear': S.things.clear(); play('pop'); return true;
+    case 'language': chooseTongue(a.tag); return true;
+  }
+  return false;
+}
+function place3d(parts, name) { const i = S.things.add(parts, S.player, world, name); if (!i) return false; play('pop'); fx.confetti(tmp2.set(i.x, i.h * .6, i.z), 40); return true; }
+/** The friend beside the child moves their mouth while speaking. */
+export const friendTalks = on => { const f = S.friend || S.friends?.find(o => o.following) || S.friends?.[0]; if (f) { f.talk = on ? 60 : 0; f.look = on ? S.player.headPos() : null; } };
 
 // ---------- pause, settings, album ----------
 export function pause() { if (S.mode !== 'play' && S.mode !== 'fly' || S.paused) return; play('tap'); S.paused = true; input.x = input.y = 0; input.held = false; setUI({ paused: true }); hush(true); }
@@ -188,7 +238,7 @@ function stepCamera(dt) {
   if (S.mode === 'title') { const a = .10 + Math.sin(S.t * .25) * .16; want.set(P.pos.x + Math.sin(a) * 2.75, 1.05, P.pos.z + Math.cos(a) * 2.75); const port = innerHeight > innerWidth; look.set(P.pos.x + (port ? 0 : .55), port ? .56 : .8, P.pos.z); fovTo = port ? 44 : 34; camK = 3; focus = [3.2, 12, 1]; }
   else if (S.cam) { want.copy(S.cam.p); look.copy(S.cam.t); fovTo = S.cam.f; camK = S.cam.k; focus = S.cam.foc; }
   else {
-    S.yaw -= input.lx * .0062; S.pitch = clamp(S.pitch + input.ly * .0045, .02, 1.05); let d = S.dist; const h = P.pos.y + 1.05; look.set(P.pos.x, h + .12, P.pos.z); const cx = Math.sin(S.yaw) * Math.cos(S.pitch), cz = Math.cos(S.yaw) * Math.cos(S.pitch), cy = Math.sin(S.pitch); for (let q = .8; q <= d; q += .3) if (world.inBox(P.pos.x + cx * q, P.pos.z + cz * q, h + cy * q, .25) || world.inLeaf(P.pos.x + cx * q, P.pos.z + cz * q, h + cy * q + .1)) { d = Math.max(.9, q - .35); break; } S.dd = S.dd === undefined ? d : S.dd + (d - S.dd) * Math.min(1, dt * (d < S.dd ? 14 : 2.5)); want.set(P.pos.x + cx * S.dd, Math.max(.35, h + cy * S.dd + .1), P.pos.z + cz * S.dd); fovTo = innerHeight > innerWidth ? 60 : 48; camK = 11; focus = [6.5, 30, .75];
+    S.yaw -= input.lx * .0062; S.pitch = clamp(S.pitch + input.ly * .0045, .02, 1.05); let d = S.dist; const h = P.pos.y + 1.05; look.set(P.pos.x, h + .12, P.pos.z); const cx = Math.sin(S.yaw) * Math.cos(S.pitch), cz = Math.cos(S.yaw) * Math.cos(S.pitch), cy = Math.sin(S.pitch); for (let q = .8; q <= d; q += .3) if (world.inBox(P.pos.x + cx * q, P.pos.z + cz * q, h + cy * q, .25) || world.inLeaf(P.pos.x + cx * q, P.pos.z + cz * q, h + cy * q + .1)) { d = Math.max(.9, q - .35); break; } S.dd = S.dd === undefined ? d : S.dd + (d - S.dd) * Math.min(1, dt * (d < S.dd ? 14 : 2.5)); want.set(P.pos.x + cx * S.dd, Math.max(.35, h + cy * S.dd + .1), P.pos.z + cz * S.dd); fovTo = innerHeight > innerWidth ? 60 : 48; camK = 11; focus = S.place ? [9, 70, .5] : [6.5, 30, .75];
   }
   input.lx = input.ly = 0; const k = S.cut ? 1 : 1 - Math.exp(-dt * camK); if (S.cut) { cam.fov = fovTo - .02; S.cut = false; } cp.lerp(want, k); ct.lerp(look, k); cam.position.copy(cp); const fov = cam.fov + (fovTo - cam.fov) * (1 - Math.exp(-dt * 4)); if (Math.abs(fov - cam.fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.lookAt(ct); cam.updateMatrixWorld(); const f = post.u.foc.value, fk = 1 - Math.exp(-dt * 5); f.x += (focus[0] - f.x) * fk; f.y += (focus[1] - f.y) * fk; f.z += (focus[2] - f.z) * fk;
 }
@@ -202,13 +252,13 @@ function step(rdt) {
   for (const j of S.jobs.slice()) { let ok; if (j.f) ok = j.f(dt); else ok = (j.t -= dt) <= 0; if (ok) { S.jobs.splice(S.jobs.indexOf(j), 1); j.res(); } }
   if (Math.abs(S.hour - S.hourTo) > .001) { S.hour += clamp(S.hourTo - S.hour, -dt * .22, dt * (S.hourTo > 1.9 ? .20 : .03)); sky.set(S.hour, world.water.material); setNight(G.uNight.value); }
   if (S.mode === 'title') { S.poseT -= dt; if (S.poseT < 0) { S.player.pose = S.player.pose === 'wave' ? 'idle' : 'wave'; S.poseT = S.player.pose === 'wave' ? 2.6 : 5; } }
-  stepPlayer(dt); if (S.mode === 'play') stepFollow(dt); stepFolk(dt); S.rain.step(dt, sky, world.water.material, fx, S.hour); if (S.tick) S.tick(dt); physics.step?.(dt); visitors.step(dt); for (const a of S.actors) { const far = a !== S.player && Math.hypot(a.pos.x - cam.position.x, a.pos.z - cam.position.z) > 60; a.detail(Math.hypot(a.pos.x - cam.position.x, a.pos.y + 1 - cam.position.y, a.pos.z - cam.position.z), a.pose.startsWith('sit') ? 4 : cam.fov < 40 ? 1.2 : 1); if (!far) a.update(dt); a.mesh.visible = a === S.player || S.cam || S.mode !== 'play' || Math.hypot(a.pos.x - cam.position.x, a.pos.z - cam.position.z) > 1.15; } S.dog.mesh.visible = !!S.cam || Math.hypot(S.dog.pos.x - cam.position.x, S.dog.pos.z - cam.position.z) > 1.1; S.dog.update(dt); world.update(dt, S.t, S.hour, S.player.pos, cam); fx.update(dt);
+  stepPlayer(dt); if (S.mode === 'play') stepFollow(dt); stepFolk(dt); S.rain.step(dt, sky, world.water.material, fx, S.hour); if (S.tick) S.tick(dt); S.things.step(dt, fx, play, S.f || 600); if (S.moves) S.moves(dt); physics.step?.(dt); visitors.step(dt); for (const a of S.actors) { const far = a !== S.player && Math.hypot(a.pos.x - cam.position.x, a.pos.z - cam.position.z) > 60; a.detail(Math.hypot(a.pos.x - cam.position.x, a.pos.y + 1 - cam.position.y, a.pos.z - cam.position.z), a.pose.startsWith('sit') ? 4 : cam.fov < 40 ? 1.2 : 1); if (!far) a.update(dt); a.mesh.visible = a === S.player || S.cam || S.mode !== 'play' || Math.hypot(a.pos.x - cam.position.x, a.pos.z - cam.position.z) > 1.15; } S.dog.mesh.visible = !!S.cam || Math.hypot(S.dog.pos.x - cam.position.x, S.dog.pos.z - cam.position.z) > 1.1; S.dog.update(dt); world.update(dt, S.t, S.hour, S.player.pos, cam); fx.update(dt);
 }
 let last = 0, slow = 0, frames = 0, px = 1;
 /** One picture. React Three Fiber calls this from its own loop. */
 export function frame(now) {
   if (!world) return; const raw = Math.min(.25, (now - last) / 1000 || .016); last = now; let left = S.paused ? 0 : raw * (DBG.speed || 1); const mx = DBG.speed ? .05 : .05; left = DBG.speed ? left : Math.min(left, .1); while (left > 1e-4) { const d = Math.min(mx, left); step(d); left -= d; } stepCamera(DBG.speed ? raw * DBG.speed : Math.min(raw, .1)); stepMarker(raw); marks(); if (frames % 12 === 0) world.detail(cam, [.55, .75, 1, 1.35][S.q]); sky.follow(S.cam || S.mode === 'title' ? tmp2.copy(ct) : S.player.pos, cam);
-  const f = r.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); fx.u.uPx.value = f; world.fu.uPx.value = f; if (!DBG.norender || (frames % DBG.norender) === 0) { r.shadowMap.autoUpdate = false; r.shadowMap.enabled = S.q > 0; if (S.q === 3 || frames % 2 === 0) r.shadowMap.needsUpdate = true; const pd = Math.hypot(cam.position.x - L.POND.x, cam.position.z - L.POND.z), wm = world.water; if (S.q > 0 && pd < 24 && cam.position.y > -.2) { if (S.q === 3 || frames % 2 === 1 || !wm.material.uniforms.uOn.value) mirror.render(r, scene, cam, wm, r.domElement.width, r.domElement.height); } else wm.material.uniforms.uOn.value = 0; if (post.on) post.render(scene, cam); else { r.setRenderTarget(null); r.render(scene, cam); } if (S.snap) snapshot(); } frames++; S.frames = frames;
+  const f = r.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); S.f = f; fx.u.uPx.value = f; world.fu.uPx.value = f; if (!DBG.norender || (frames % DBG.norender) === 0) { r.shadowMap.autoUpdate = false; r.shadowMap.enabled = S.q > 0; if (S.q === 3 || frames % 2 === 0) r.shadowMap.needsUpdate = true; const pd = Math.hypot(cam.position.x - L.POND.x, cam.position.z - L.POND.z), wm = world.water; if (S.q > 0 && pd < 24 && cam.position.y > -.2) { if (S.q === 3 || frames % 2 === 1 || !wm.material.uniforms.uOn.value) mirror.render(r, scene, cam, wm, r.domElement.width, r.domElement.height); } else wm.material.uniforms.uOn.value = 0; if (post.on) post.render(scene, cam); else { r.setRenderTarget(null); r.render(scene, cam); } if (S.snap) snapshot(); } frames++; S.frames = frames;
   if (!DBG.fixed && !S.lock && !S.paused && frames > 60) { slow += ((raw > .029 ? 1 : 0) - slow) * .02; if (slow > .75 && S.q > 0) { S.q--; slow = .2; store.set('q', S.q); quality(); } }
 }
 function quality() { const base = [.8, 1.05, 1.4, 1.75][S.q]; px = Math.min(devicePixelRatio || 1, base); host.setDpr(px); r.shadowMap.enabled = S.q > 0; scene.traverse(o => { if (S.q === 0 && o.material) o.material.needsUpdate = true; }); post.a.samples = S.q > 1 ? 4 : 2; post.a.dispose(); resize(); }
@@ -224,14 +274,14 @@ let host;
 /** Start the engine on the renderer, scene and camera that React Three Fiber owns. */
 export async function boot(h) {
   host = h; r = h.gl; scene = h.scene; cam = h.camera;
-  const set = store.get('set') || {}; S.who = set.who || 'girl'; const R0 = REGIONS.find(x => x.id === set.region) || REGIONS[0]; setLang(set.lang || R0.lang); setUI({ region: R0.id, lang: lang(), who: S.who, muted: !!store.get('mute') });
+  const set = store.get('set') || {}; S.who = set.who || 'girl'; const R0 = REGIONS.find(x => x.id === set.region) || REGIONS[0]; setLang(set.lang || R0.lang); S.tongue = store.get('tongue') || null; setUI({ tongue: S.tongue || lang(), region: R0.id, lang: lang(), who: S.who, muted: !!store.get('mute') });
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping;
   post = new Post(r); const saved = store.get('pic') || 'auto'; S.lock = saved !== 'auto'; S.q = DBG.q ?? { smooth: 1, fine: 3 }[saved] ?? store.get('q') ?? (matchMedia('(pointer:coarse)').matches ? 2 : 3); S.hq = S.q > 1 && (navigator.hardwareConcurrency || 4) >= 6; sky = new Sky(scene, r); fx = new Particles(); scene.add(fx.obj);
   const [cg, wg] = await Promise.all([ load('assets/chars.glb', 0, 4236008), load('assets/world.glb', 0, 2370484), loadTextures(() => { prog.tex = (prog.tex || 0) + 1 / 3; bar(); })]); geo = prepare(wg); prepare(cg); chars = {}; const lod = await (await fetch('assets/lod.bin')).arrayBuffer(), hl = new DataView(lod).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(lod, 4, hl))), low = (n, g) => { const [o, c, b] = head[n], q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(new THREE.BufferAttribute(new (b === 4 ? Uint32Array : Uint16Array)(lod, 4 + hl + o, c), 1)); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; return q; }; geo.low = {}; for (const n in head) if (geo[n]) geo.low[n] = low(n, geo[n]); for (const n of ['ground', 'hen', 'lotus']) geo[n] = geo.low[n], delete geo.low[n]; for (const n of ['boy', 'girl', 'amma', 'granny', 'gpa', 'cow', 'dog']) { chars[n] = cg.scene.getObjectByName(n); chars[n].traverse(o => { if (o.isSkinnedMesh && head[n]) o.geometry.userData.low = low(n, o.geometry); }); }
-  const mg = new THREE.OctahedronGeometry(.17).scale(1, 1.45, 1); marker = new THREE.Mesh(mg, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.15, .12), fog: false })); spot = new THREE.Mesh(new THREE.RingGeometry(.52, .66, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.05, .2), transparent: true, opacity: .8, depthWrite: false })); mirror = new Mirror(-.30); scene.add(marker, spot); marks = spotMarks(scene); S.rain = new Rain(scene);
+  const mg = new THREE.OctahedronGeometry(.17).scale(1, 1.45, 1); marker = new THREE.Mesh(mg, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.15, .12), fog: false })); spot = new THREE.Mesh(new THREE.RingGeometry(.52, .66, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.05, .2), transparent: true, opacity: .8, depthWrite: false })); mirror = new Mirror(-.30); scene.add(marker, spot); marks = spotMarks(scene); S.rain = new Rain(scene); S.things = new Things(scene);
   initInput(r.domElement); buildWorld(R0.id); quality(); setVolumes(...(store.get('vol') || [1, 1])); if (store.get('mute')) setMuted(true);
   S.mode = 'title'; titlePose(); cp.set(.6, 1.2, 3.2); ct.set(0, .5, 0); r.compile(scene, cam); last = performance.now(); setUI({ phase: 'title', canResume: (store.get('save')?.stage || 0) > 0 });
   addEventListener('keydown', e => { if (e.key === 'Escape') back(); }); window.mittiBack = back;
-  window.__mitti = { ui, live, physics,  S, world: () => world, info: () => r.info, input, begin, STAGES, cam, sky, visitors, rec: () => store.get('rec'), nearby };
+  window.__mitti = { countries: COUNTRIES, makePlace: (k, c) => new Place(scene, geo, country(c), k, true, 'New Year'), act, explore: openExplore, ui, live, physics,  S, world: () => world, info: () => r.info, input, begin, STAGES, cam, sky, visitors, rec: () => store.get('rec'), nearby };
   document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden && !DBG.fixed) pause(); });
 }

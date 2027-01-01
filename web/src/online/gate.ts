@@ -8,7 +8,7 @@ export async function findVillage() {
   if (ui().online || import.meta.env.VITE_API_URL === 'none') return;
   try {
     const r = await fetch(`${API}/v1/status`, { signal: AbortSignal.timeout(60_000), cache: 'no-store' }); if (!r.ok || !r.headers.get('content-type')?.includes('json')) return;
-    if ((await r.json()).service !== 'mitti') return; setUI({ online: true });
+    const s = await r.json(); if (s.service !== 'mitti') return; setUI({ online: true, companion: !!s.companion });
     if (store.get('token')) void (await import('./sync')).start();
   } catch { /* offline */ }
 }

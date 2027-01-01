@@ -3,6 +3,9 @@ import { game, open } from './helpers';
 
 const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==', shots = process.env.SHOTS;
 
+// Games left open would go on drawing and starve the next test.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map(c => c.close())); });
+
 test('two children meet with a code, see each other move and wave, and part', async ({ browser }) => {
   const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext()).newPage())) as [any, any];
   const errors = await Promise.all([open(a), open(b, { set: { region: 'kerala', lang: 'en', who: 'boy' } })]);

@@ -14,6 +14,7 @@ import { VILLAGE_ROOM } from '@mitti/shared';
 import type { Config } from './config';
 import type { Store } from './db/client';
 import { ApiError } from './errors';
+import { companionService, type Brain, claude } from './modules/companion';
 import { playerService } from './modules/players';
 import { saveService } from './modules/saves';
 import { scoreService } from './modules/scores';
@@ -21,10 +22,10 @@ import auth from './plugins/auth';
 import { routes } from './routes';
 import { VillageRoom } from './village/room';
 
-export const VERSION = '3.1.0';
+export const VERSION = '4.0.0';
 
 /** Puts the API, the live village and (optionally) the game itself behind one address. */
-export async function buildApp(config: Config, store: Store) {
+export async function buildApp(config: Config, store: Store, brain: Brain | null = config.ANTHROPIC_API_KEY ? claude(config) : null) {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL, redact: ['req.headers.authorization'] }, trustProxy: (_address, hop) => hop < config.TRUST_PROXY,
     bodyLimit: 32 * 1024, requestTimeout: 30_000, routerOptions: { maxParamLength: 60 },
@@ -52,7 +53,7 @@ export async function buildApp(config: Config, store: Store) {
   await app.register(swagger, { openapi: { info: { title: 'Mitti API', version: VERSION, description: 'Guest players, cloud saves, leaderboards and the shared village.' }, components: { securitySchemes: { token: { type: 'http', scheme: 'bearer' } } } }, transform: jsonSchemaTransform });
   if (config.NODE_ENV !== 'production') await app.register(swaggerUi, { routePrefix: '/docs' });
 
-  const services = { players: playerService(store.db), saves: saveService(store.db), scores: scoreService(store.db) };
+  const services = { players: playerService(store.db), saves: saveService(store.db), scores: scoreService(store.db), companion: brain && companionService(store.db, brain, config) };
   await app.register(auth, services);
   await app.register(routes, { prefix: '/v1', services, version: VERSION, config });
   app.get('/health', { schema: { hide: true } }, async () => ({ ok: true }));
@@ -68,7 +69,7 @@ export async function buildApp(config: Config, store: Store) {
   village.define(VILLAGE_ROOM, VillageRoom).filterBy(['region', 'code']);
   transport.attachToServer(app.server as HttpServer); await matchMaker.accept();
 
-  const tidy = setInterval(() => void services.players.tidy().catch(err => app.log.error({ err }, 'tidy-up failed')), 86_400_000); tidy.unref();
+  const tidy = setInterval(() => void Promise.all([services.players.tidy(), services.companion?.tidy()]).catch(err => app.log.error({ err }, 'tidy-up failed')), 86_400_000); tidy.unref();
   app.addHook('preClose', async () => { clearInterval(tidy); await village.gracefullyShutdown(false); });
   app.addHook('onClose', () => store.close());
   return { app, services };
