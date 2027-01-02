@@ -11,3 +11,4 @@ android/*.apk
 android/*.idsig
 android/*.keystore
 android/keystore.pass
+android/*.aab

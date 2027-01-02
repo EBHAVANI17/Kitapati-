@@ -1,10 +1,11 @@
 import { matchMaker } from '@colyseus/core';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import * as api from '@mitti/shared';
 import { ApiError } from './errors';
 import type { PlayerService } from './modules/players';
+import type { SafetyService } from './modules/safety';
 import type { SaveService } from './modules/saves';
 import type { ScoreService } from './modules/scores';
 import type { CompanionService } from './modules/companion';
@@ -12,11 +13,11 @@ import type { Seat } from './village/room';
 import { iceFor } from './village/ice';
 import type { Config } from './config';
 
-export interface Services { players: PlayerService; saves: SaveService; scores: ScoreService; companion: CompanionService | null }
+export interface Services { players: PlayerService; saves: SaveService; scores: ScoreService; companion: CompanionService | null; safety: SafetyService }
 const perMinute = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 const nothing = z.null();
 
-export const routes: FastifyPluginAsyncZod<{ services: Services; version: string; config: Config }> = async (app, { services: { players, saves, scores, companion }, version, config }) => {
+export const routes: FastifyPluginAsyncZod<{ services: Services; version: string; config: Config }> = async (app, { services: { players, saves, scores, companion, safety }, version, config }) => {
   const mine = { preHandler: app.signedIn };
 
   app.get('/status', { schema: { tags: ['server'], summary: 'Is the online village open?', response: { 200: api.status } } },
@@ -59,9 +60,18 @@ export const routes: FastifyPluginAsyncZod<{ services: Services; version: string
     if (!companion) throw new ApiError(503, 'no_companion', 'The talking friend is not set up on this server.'); return companion.answer(req.player.id, req.body);
   });
 
+  app.post('/companion/report', { ...mine, config: perMinute(10), schema: { tags: ['companion'], summary: 'Report an answer of the friend', body: api.replyReport, response: { 204: nothing } } },
+    async (req, reply) => { await safety.reply(req.body.said, req.body.reason); return reply.code(204).send(null); });
+
+  // Reports are read by the person who runs the server, never by players.
+  const digest = (s: string) => createHash('sha256').update(s).digest(), admin = { preHandler: async (req: { headers: { authorization?: string } }) => { const given = req.headers.authorization?.replace(/^Bearer /, '') ?? ''; if (!config.ADMIN_TOKEN || !timingSafeEqual(digest(given), digest(config.ADMIN_TOKEN))) throw new ApiError(404, 'not_found', 'Nothing here.'); }, config: perMinute(30) }, one = z.object({ id: z.uuid() });
+  app.get('/admin/reports', { ...admin, schema: { hide: true } }, async () => safety.open());
+  app.delete('/admin/reports/:id', { ...admin, schema: { hide: true, params: one, response: { 204: nothing } } }, async (req, reply) => { await safety.settle(req.params.id); return reply.code(204).send(null); });
+  app.delete('/admin/players/:id', { ...admin, schema: { hide: true, params: one, response: { 204: nothing } } }, async (req, reply) => { await players.remove(req.params.id); return reply.code(204).send(null); });
+
   app.post('/village', { ...mine, config: perMinute(20), schema: { tags: ['village'], summary: 'Take a place in a village', body: api.villageRequest, response: { 200: z.object({ seat: z.looseObject({}), voice: api.iceConfig.nullable() }) } } }, async req => {
-    const { region, who, code = '' } = req.body, seat: Seat = { region, code, playerId: req.player.id, nickname: req.player.nickname, girl: who === 'girl' };
-    return { seat: { ...await matchMaker.joinOrCreate(api.VILLAGE_ROOM, seat) }, voice: code ? iceFor(config) : null };
+    const { region, who, code = '', look = '' } = req.body, quiet = await safety.quiet(req.player.id), seat: Seat = { region, code, playerId: req.player.id, nickname: req.player.nickname, girl: who === 'girl', look, quiet };
+    return { seat: { ...await matchMaker.joinOrCreate(api.VILLAGE_ROOM, seat) }, voice: code && !quiet ? iceFor(config) : null };
   });
   app.post('/village/code', { ...mine, config: perMinute(10), schema: { tags: ['village'], summary: 'Make a code for a village of friends', response: { 200: z.object({ code: z.string() }) } } },
     async () => ({ code: api.makeCode(api.VILLAGE_CODE_LENGTH, randomInt) }));

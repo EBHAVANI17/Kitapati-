@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BOYISH, OUTFITS } from './outfits.js';
+import { outfit, wear } from './wardrobe.js';
 
 // Children from other phones, shown in the village. They arrive ten times a second and are smoothed in between.
 const list = new Map(); let add, drop, region;
@@ -18,7 +19,7 @@ export const visitors = {
     const here = new Set(all.map(p => p.id)); for (const [id, v] of list) if (!here.has(id)) { forget(v); list.delete(id); }
     for (const p of all) {
       let v = list.get(p.id);
-      if (!v) { const R = region(), base = p.girl ? R.girl : R.boy, [top, bottom, trim, skin] = OUTFITS[p.look % OUTFITS.length], a = add(p.girl ? 'girl' : 'boy', { top, bottom, trim, pat: p.girl ? base.pat : [2, 0, 0], hide: p.girl ? base.hide : BOYISH }, { skin }); a.pos.set(p.x, p.y, p.z); a.ry = p.ry; const tag = nameTag(p.name); tag.position.set(0, 1.66, 0); a.obj.add(tag); list.set(p.id, v = { a, tag }); }
+      if (!v) { const R = region(), base = p.girl ? R.girl : R.boy, [top, bottom, trim, skin] = OUTFITS[p.look % OUTFITS.length], d = outfit({ top, bottom, trim, pat: p.girl ? base.pat : [2, 0, 0], hide: p.girl ? base.hide : BOYISH }, p.dress), a = add(p.girl ? 'girl' : 'boy', d.look, { skin: d.skin ?? skin }); wear(a, p.dress); a.pos.set(p.x, p.y, p.z); a.ry = p.ry; const tag = nameTag(p.name); tag.position.set(0, 1.66, 0); a.obj.add(tag); list.set(p.id, v = { a, tag }); }
       v.to = p;
     }
   },

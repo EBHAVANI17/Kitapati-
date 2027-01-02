@@ -1,13 +1,15 @@
-// Everything you hear is synthesised here: bansuri, tanpura, birds, crickets and effects.
+// Birds, crickets, effects and the drone are made here; the instruments of the music are recordings (music.js).
+import { drum, load, note, ready, setMusic, setMusicNight } from './music.js';
 let ac, master, music, sfx, night = 0, muted = false, verb, started = false, scale = [0, 2, 4, 7, 9];
 const SCALES = { andhra: [0, 2, 4, 7, 9], tamil: [0, 2, 5, 7, 9], karnataka: [0, 2, 4, 7, 9], kerala: [0, 4, 5, 7, 9], bengal: [0, 2, 4, 7, 9], maharashtra: [0, 2, 3, 7, 9], north: [0, 2, 4, 7, 9] };
 const now = () => ac.currentTime, R = (a, b) => a + Math.random() * (b - a);
 let noiseBuf;
-export const setScale = id => { scale = SCALES[id] || scale; };
+export const setScale = id => { scale = SCALES[id] || scale; setMusic(id, scale); droneTo(1); };
 /** Simple note rows that give each part of the world its own air. */
 const WORLD = { southasia: [0, 2, 4, 7, 9], eastasia: [0, 2, 5, 7, 10], southeast: [0, 1, 5, 7, 8], arab: [0, 1, 4, 5, 7], central: [0, 2, 3, 7, 8], africa: [0, 3, 5, 7, 10], mediterranean: [0, 2, 3, 5, 7], europe: [0, 2, 4, 5, 7], nordic: [0, 2, 3, 5, 9], slavic: [0, 2, 3, 7, 8], latin: [0, 3, 5, 7, 10], america: [0, 2, 4, 7, 9], oceania: [0, 2, 4, 7, 11] };
-export const setStyle = s => { scale = WORLD[s] || scale; };
-export const setNight = v => { night = v; };
+export const setStyle = s => { scale = WORLD[s] || scale; setMusic(s, scale); droneTo(s === 'southasia' ? 1 : .25); };
+export const setNight = v => { night = v; setMusicNight(v); };
+let dg, dv = 1; const droneTo = v => { dv = v; if (dg) dg.gain.setTargetAtTime(v, now(), .6); };
 export const isMuted = () => muted;
 export function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : .9, now(), .05); }
 let vm = 1, vs = 1, rg, rv = 0;
@@ -26,12 +28,12 @@ export function startAudio() {
   verb = ac.createConvolver(); verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = .5; verb.connect(vg).connect(master);
   music = ac.createGain(); music.gain.value = .5 * vm; music.connect(master); music.connect(verb);
   sfx = ac.createGain(); sfx.gain.value = .8 * vs; sfx.connect(master); const sv = ac.createGain(); sv.gain.value = .18; sfx.connect(sv).connect(verb);
-  drone(); phrase(); ambience();
+  dg = ac.createGain(); dg.gain.value = dv; dg.connect(music); drone(); phrase(); ambience(); void load(ac, music).catch(() => { /* the synthesised flute plays on */ });
   document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend() : ac.resume());
 }
 const ROOT = 293.66;
 function drone() {
-  [.25, .375, .5, .502].forEach((m, i) => { const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(), l = ac.createOscillator(), lg = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = ROOT * m; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .014; l.frequency.value = .11 + i * .05; lg.gain.value = .009; l.connect(lg).connect(g.gain); o.connect(f).connect(g).connect(music); o.start(); l.start(); });
+  [.25, .375, .5, .502].forEach((m, i) => { const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(), l = ac.createOscillator(), lg = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = ROOT * m; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .014; l.frequency.value = .11 + i * .05; lg.gain.value = .009; l.connect(lg).connect(g.gain); o.connect(f).connect(g).connect(dg); o.start(); l.start(); });
 }
 function flute(freq, at, dur, vol, from) {
   const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain(), v = ac.createOscillator(), vg = ac.createGain(), n = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain();
@@ -43,7 +45,7 @@ function flute(freq, at, dur, vol, from) {
 }
 let deg = 4, last = 0;
 function phrase() {
-  if (!ac) return; let at = now() + .1; const slow = 1 + night * .45, n = 5 + (Math.random() * 4 | 0);
+  if (!ac || ready()) return; let at = now() + .1; const slow = 1 + night * .45, n = 5 + (Math.random() * 4 | 0);
   for (let i = 0; i < n; i++) {
     deg += [-1, 1, -2, 2, 1, -1, 0][Math.random() * 7 | 0]; deg = Math.max(-1, Math.min(9, deg)); if (i === n - 1) deg = Math.random() < .6 ? 5 : 0;
     const o = Math.floor(deg / 5), f = ROOT * Math.pow(2, o + scale[((deg % 5) + 5) % 5] / 12) * (night > .5 ? 1 : 1), d = [.38, .38, .75, .75, 1.1][Math.random() * 5 | 0] * slow * (i === n - 1 ? 2 : 1);
@@ -69,4 +71,17 @@ const FX = {
   moo: () => { const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), a = now(); o.type = 'sawtooth'; o.frequency.setValueAtTime(120, a); o.frequency.linearRampToValueAtTime(165, a + .35); o.frequency.linearRampToValueAtTime(110, a + 1.3); f.type = 'lowpass'; f.frequency.setValueAtTime(300, a); f.frequency.linearRampToValueAtTime(800, a + .4); f.frequency.linearRampToValueAtTime(300, a + 1.3); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(.16, a + .2); g.gain.linearRampToValueAtTime(0, a + 1.4); o.connect(f).connect(g).connect(sfx); o.start(); o.stop(a + 1.5); },
   bark: () => [0, .17].forEach(d => { tone(420, 210, .1, .13, 'sawtooth', now() + d); noise(.08, .1, 900, 1, 'bandpass', now() + d); }), voice: p => tone(p * R(.95, 1.05), p * R(.9, 1.15), .07, .022, 'triangle'),
 };
+/** The sound of an engine: a slow thump for the motorbike, a putter for the auto, a hum for the car, ticking for the cycle. `v` is 0 at rest and 1 at full speed. */
+const MOTOR = { motorbike: [34, 62, 'sawtooth', 260, .15, 8, .85], auto: [52, 88, 'square', 480, .045, 13, .7], car: [44, 92, 'triangle', 300, .11, 0, 0], cycle: [0, 0, 'triangle', 900, 0, 0, 0] };
+let mot, tick = 0;
+export function motor(kind, v = 0) {
+  if (!ac) return; const at = now(); if (mot && mot.kind !== kind) { const m = mot; mot = null; m.g.gain.setTargetAtTime(0, at, .12); for (const o of [m.o, m.l]) o.stop(at + .7); } if (!kind || !MOTOR[kind]) return; const [f0, f1, type, cut, vol, beat, deep] = MOTOR[kind];
+  if (kind === 'cycle') { if (v > .05 && !muted && at > tick) { tick = at + .34 - v * .24; noise(.012, .035, 3600, 3); } return; }
+  if (!mot) { const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), a = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); o.type = type; f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 1.2; g.gain.value = 0; a.gain.value = 1 - deep / 2; lg.gain.value = deep / 2; l.type = 'square'; l.frequency.value = beat || 1; l.connect(lg).connect(a.gain); o.connect(f).connect(a).connect(g).connect(sfx); o.start(); l.start(); mot = { kind, o, f, g, l }; }
+  mot.o.frequency.setTargetAtTime(f0 + (f1 - f0) * v, at, .15); mot.f.frequency.setTargetAtTime(cut * (1 + v * .9), at, .15); mot.g.gain.setTargetAtTime(vol * (.55 + .45 * v), at, .1); if (beat) mot.l.frequency.setTargetAtTime(beat * (.6 + v * 1.1), at, .15);
+}
+export const horn = kind => { if (!ac || muted || ac.state !== 'running') return; if (kind === 'cycle') { for (const d of [0, .16]) for (const m of [1, 2.7]) tone(1900 * m, 1900 * m, .5 / m, .05 / m, 'sine', now() + d); } else for (const [f, d] of { motorbike: [[420, 0], [420, .22]], car: [[392, 0], [494, 0]], auto: [[310, 0], [310, .18], [370, .36]] }[kind]) { tone(f, f * .985, kind === 'car' ? .4 : .15, .07, 'sawtooth', now() + d); } };
 export const play = (n, a) => { if (ac && !muted && ac.state === 'running') FX[n](a); };
+/** A note or a drum beat that the child plays. Without the recordings a plain tone answers. */
+export const playNote = (d, vol = .7) => { if (ac && !muted && !note(d, vol, sfx)) tone(ROOT * 2 ** (d / 5), ROOT * 2 ** (d / 5), .5, .12, 'triangle'); };
+export const playDrum = l => { if (ac && !muted && !drum(l, 1, sfx)) noise(.12, .3, l === 'D' || l === 'F' ? 160 : 700, 1, 'lowpass'); };

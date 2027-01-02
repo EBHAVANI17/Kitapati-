@@ -22,4 +22,5 @@
 | [Vitest](https://github.com/vitest-dev/vitest) | Unit tests | MIT |
 | [Playwright](https://github.com/microsoft/playwright) | Browser tests | Apache-2.0 |
 | [Blender](https://www.blender.org) | Models and textures | GPL (tool only; not shipped) |
+| [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | Recorded flute, strings and drums in the music | CC0 1.0 |
 | [Baloo 2 fonts](https://github.com/EkType/Baloo2) | Text in eight languages | SIL OFL 1.1 |

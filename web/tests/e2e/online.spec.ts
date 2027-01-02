@@ -54,3 +54,12 @@ test('friends hear each other, can mute, and hang up', async ({ browser }) => {
 test('the open village has no microphone button', async ({ page }) => {
   await open(page); await page.locator('#tog').tap(); await page.locator('#oon').tap(); await page.locator('#ogo').tap(); await expect(page.locator('#wave')).toBeVisible({ timeout: 40_000 }); await expect(page.locator('#voice')).toHaveCount(0);
 });
+
+test('a child sees the clothes of another, and after a report neither sees the other again', async ({ browser }) => {
+  const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext()).newPage())) as [any, any]; const errors = await Promise.all([open(a), open(b, { mine: { look: '6.0.0.0.0.1', home: '0.0.0.0.0.0.0.0', gifts: [], bonus: [], stamps: [], met: [], made: [], trees: [] } })]);
+  for (const p of [a, b]) { await p.locator('#tog').tap(); await p.locator('#oon').tap(); await expect(p.locator('#oname')).toBeVisible({ timeout: 20_000 }); }
+  await a.locator('#omake').tap(); const code = await a.locator('#ocode').textContent(); await a.locator('#ocodego').tap(); await b.locator('#ofriends input').fill(code!); await b.locator('#ofriends button').tap();
+  for (const p of [a, b]) await game(p, "__mitti.S.mode==='play'&&__mitti.visitors.list.size===1"); await game(a, '!![...__mitti.visitors.list.values()][0].a.hat');
+  await a.getByRole('button', { name: 'Children here' }).tap(); await a.locator('#askvoice .report').tap(); await a.locator('#askvoice [data-v=words]').tap(); await expect(a.locator('#askvoice [role=status]')).toContainText('tell a grown-up');
+  for (const p of [a, b]) await game(p, '__mitti.visitors.list.size===0'); expect(errors).toEqual([[], []]);
+});

@@ -10,7 +10,7 @@ const roof = () => { const g = new THREE.BufferGeometry(), a = [-.5, 0, .5], b =
 const shapes = {
   box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), ball: () => new THREE.SphereGeometry(.5, 14, 10).translate(0, .5, 0), cone: () => new THREE.ConeGeometry(.5, 1, 14).translate(0, .5, 0), tube: () => new THREE.CylinderGeometry(.5, .5, 1, 14).translate(0, .5, 0),
   dome: () => new THREE.SphereGeometry(.5, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1), roof, ring: () => new THREE.TorusGeometry(.4, .1, 7, 18).scale(1, 1, 5).translate(0, .5, 0),
-  plate: () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), post: () => new THREE.CylinderGeometry(.5, .5, 1, 6).translate(0, .5, 0), leaf: () => new THREE.IcosahedronGeometry(.5, 1).translate(0, .5, 0), pine: () => new THREE.ConeGeometry(.5, 1, 8).translate(0, .5, 0),
+  plate: () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), post: () => new THREE.CylinderGeometry(.5, .5, 1, 6).translate(0, .5, 0), tyre: () => new THREE.TorusGeometry(.46, .04, 7, 26).scale(1, 1, 12.5), leaf: () => new THREE.IcosahedronGeometry(.5, 1).translate(0, .5, 0), pine: () => new THREE.ConeGeometry(.5, 1, 8).translate(0, .5, 0),
 };
 const shape = n => base[n] ||= (g => { if (g.index) g = g.toNonIndexed(); return { p: g.attributes.position.array, n: g.attributes.normal.array, count: g.attributes.position.count }; })(shapes[n]());
 

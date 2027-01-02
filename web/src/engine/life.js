@@ -10,6 +10,8 @@ import { GAMES } from './games.js';
 import { lagori } from '../physics/lagoriGame';
 import { STAGES } from '../chapters';
 import { results } from '../online/hooks';
+import { rideNear } from './rides.js';
+import { ui } from '../store';
 const V3 = THREE.Vector3, v = new V3(), rnd = (a, b) => a + Math.random() * (b - a);
 
 // ---------- neighbours ----------
@@ -39,13 +41,13 @@ const SPOTS = [
 const PLAY = [['marbles', 0, 0], ['gilli', -3.6, -3.4], ['hide', 3.6, 2.6], ['kite', -1.6, 4.6], ['lagori', 3.8, -3.2]].map(([id, x, z]) => ({ id, x: L.GREEN.x + x, z: L.GREEN.z + z, rad: 1.4, act: 'a_play', task: 't_' + id, run: () => id === 'lagori' ? lagori() : GAMES[id]() }));
 const spots = () => S.free ? SPOTS.concat(PLAY) : SPOTS.filter(s => s.all ? S.stage > 5 : s.id !== 'skip' || S.stage !== 5);
 export function nearby() {
-  const P = S.player; if (P.carry || S.tick || S.side || S.busy) return null; if (S.place) return S.place.near(P.pos); const near = (x, z, r) => Math.hypot(P.pos.x - x, P.pos.z - z) < r;
+  const P = S.player; if (P.carry || S.tick || S.side || S.busy) return null; const q = S.free && rideNear(); if (S.ride) return q; if (S.place) return S.place.near(P.pos) ?? q; const near = (x, z, r) => Math.hypot(P.pos.x - x, P.pos.z - z) < r;
   const folk = S.folk.concat({ a: S.gpa, line: 'd_gpa', who: 'gpa' }, S.free || S.stage < STAGES.length - 1 ? { a: S.granny, line: 'd_gran', who: 'granny' } : []); for (const f of folk) if (near(f.a.pos.x, f.a.pos.z, 1.7)) return { act: 'a_talk', run: () => chat(f) };
-  for (const s of spots()) if (near(s.x, s.z, s.rad)) return s; return null;
+  for (const s of spots()) if (near(s.x, s.z, s.rad)) return s; return q || null;
 }
 export function spotMarks(scene) {   // small pale diamonds over every optional activity
-  const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.10).scale(1, 1.4, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.4, 1.15), fog: false }), 12); m.frustumCulled = false; scene.add(m); const M = new THREE.Matrix4();
-  return () => { const { cam } = env(), on = S.mode === 'play' && !S.place && !S.cam && !S.busy && !S.side && !S.tick && !S.player.carry; m.visible = on; if (!on) return; const l = spots(); m.count = l.length; l.forEach((s, i) => { const q = Math.min(1, Math.max(0, (Math.hypot(s.x - cam.position.x, s.z - cam.position.z) - 2.5) / 3)); M.makeRotationY(S.t * 1.6).scale(v.setScalar(q)).setPosition(s.x, 1.75 + Math.sin(S.t * 2.4 + i) * .07, s.z); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; };
+  const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.10).scale(1, 1.4, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.4, 1.15), fog: false }), 20); m.frustumCulled = false; scene.add(m); const M = new THREE.Matrix4();
+  return () => { const { cam } = env(), on = S.mode === 'play' && !S.cam && !S.busy && !S.side && !S.tick && !S.player.carry && !S.ride; m.visible = on; if (!on) return; const l = (S.place ? S.place.spots : spots()).concat(ui().children > 0 ? [] : S.rides || []); m.count = l.length; l.forEach((s, i) => { const q = Math.min(1, Math.max(0, (Math.hypot(s.x - cam.position.x, s.z - cam.position.z) - 2.5) / 3)); M.makeRotationY(S.t * 1.6).scale(v.setScalar(q)).setPosition(s.x, (s.top || 1.75) + Math.sin(S.t * 2.4 + i) * .07, s.z); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; };
 }
 const best = (k, n) => { results.report?.(k, n); const r = store.get('rec') || {}; if (!(r[k] >= n)) { r[k] = n; store.set('rec', r); } };
 const party = (id, n = 70) => { const { fx } = env(); fx.confetti(v.copy(S.player.pos).setY(1.2).clone(), n); play('win'); };

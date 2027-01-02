@@ -14,7 +14,7 @@ import { iceFor } from '../src/village/ice';
 
 let built: Awaited<ReturnType<typeof buildApp>>, store: Store, base: string;
 beforeAll(async () => {
-  const config = readConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent', RATE_LIMIT: 'false', DATABASE_URL: process.env.TEST_DATABASE_URL });
+  const config = readConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent', RATE_LIMIT: 'false', DATABASE_URL: process.env.TEST_DATABASE_URL, ADMIN_TOKEN: 'a-test-token-of-the-operator' });
   store = await openStore(config); built = await buildApp(config, store); await built.app.listen({ port: 0, host: '127.0.0.1' }); base = `http://127.0.0.1:${(built.app.server.address() as AddressInfo).port}`;
 }, 30_000);
 afterAll(() => built.app.close());
@@ -47,6 +47,10 @@ describe('cloud save', () => {
     const both = await Promise.all([2, 3].map(n => call('PUT', '/save', a, { baseRevision: 1, progress: progress(n) }))); expect(both.map(r => r.status).sort()).toEqual([200, 409]);
     const [won, lost] = await Promise.all([both.find(r => r.status === 200)!.json(), both.find(r => r.status === 409)!.json()]); expect(lost).toEqual(won);
     expect((await call('PUT', '/save', a, { baseRevision: 0, progress: progress(9) })).status).toBe(409);
+  });
+  it('keeps what was collected, and refuses anything else in its place', async () => {
+    const a = await guest(), treasures = { look: '1.2.3.4.5.6', home: '1.2.3.0.0.0.0.8', gifts: ['2027-01-01'], bonus: [], stamps: ['JP-city'], met: ['moser'], made: ['moser'], trees: ['KE-village'] }; const r = await (await call('PUT', '/save', a, { baseRevision: 0, progress: { ...progress(1), treasures } })).json() as any; expect(r.progress.treasures).toEqual(treasures);
+    expect((await call('PUT', '/save', a, { baseRevision: 1, progress: { ...progress(1), treasures: { ...treasures, met: ['<script>'] } } })).status).toBe(400);
   });
   it('refuses anything that is not a save', async () => { const a = await guest(); for (const bad of [{}, { baseRevision: 0, progress: { story: { v: 3 }, records: {} } }, { baseRevision: 0, progress: { story: null, records: { chess: 3 } } }]) expect((await call('PUT', '/save', a, bad)).status).toBe(400); expect((await call('PUT', '/save', a, { baseRevision: 0, progress: 'x'.repeat(40_000) })).status).toBe(413); });
   it('keeps album pictures private and accepts only small JPEGs', async () => {
@@ -93,6 +97,27 @@ describe('the live village', () => {
   });
   it('hides network addresses behind a relay when there is one', () => { const c = iceFor({ STUN_URLS: [], TURN_URLS: ['turn:relay.example:3478'], TURN_SECRET: 'a-long-enough-secret' }, 0); expect(c.iceTransportPolicy).toBe('relay'); expect(c.iceServers[0]!.username).toBe('10800:mitti'); expect(c.iceServers[0]!.credential).toBe(createHmac('sha1', 'a-long-enough-secret').update('10800:mitti').digest('base64')); });
   it('has no other way in', async () => { expect((await fetch(`${base}/matchmake/joinOrCreate/village`, { method: 'POST', body: '{}' })).status).toBe(404); expect((await call('POST', '/village', undefined, { region: 'bengal', who: 'girl' })).status).toBe(401); });
+});
+
+describe('safety in the village', () => {
+  const seatOf = async (p: Session, code?: string, look?: string) => await (await call('POST', '/village', p, { region: 'kerala', who: 'boy', code, look })).json() as any;
+  const until = async (ok: () => boolean) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise(r => setTimeout(r, 30)); expect(ok()).toBe(true); };
+  const enter = async (p: Session, code: string, look?: string) => { const r = await new Client(base).consumeSeatReservation<any>((await seatOf(p, code, look)).seat), hidden: string[] = [], noted: any[] = []; r.onMessage('hide', (l: string[]) => hidden.push(...l)); r.onMessage('noted', (m: any) => noted.push(m)); r.onMessage('signal', (m: any) => noted.push(m)); r.send('hello', {}); return { r, hidden, noted }; };
+  it('parts two children for good when one blocks the other', async () => {
+    const a = await guest(), b = await guest(), A = await enter(a, 'ABCDE2', '3.0.1.4.2.5'), B = await enter(b, 'ABCDE2'); await until(() => A.r.state.villagers?.size === 2 && B.r.state.villagers?.size === 2); expect(B.r.state.villagers.get(A.r.sessionId).look).toBe('3.0.1.4.2.5'); for (const x of [A, B]) x.r.send('voice', { on: true }); await until(() => [...A.r.state.villagers.values()].every((v: any) => v.voice));
+    A.r.send('block', { to: B.r.sessionId }); await until(() => A.hidden.length === 1 && B.hidden.length === 1 && A.noted.length === 1); expect([A.hidden[0], B.hidden[0]]).toEqual([B.r.sessionId, A.r.sessionId]); B.r.send('signal', { to: A.r.sessionId, type: 'offer', sdp: 'v=0' }); await new Promise(r => setTimeout(r, 200)); expect(A.noted).toHaveLength(1); await Promise.all([A.r.leave(), B.r.leave()]);
+    const A2 = await enter(a, 'ABCDE3'), B2 = await enter(b, 'ABCDE3'); await until(() => A2.hidden.length === 1 && B2.hidden.length === 1); await Promise.all([A2.r.leave(), B2.r.leave()]);
+  });
+  it('pauses a voice only after several different children reported it, and an adult can settle that', async () => {
+    const bad = await guest(), admin = (method: string, path: string, t = 'a-test-token-of-the-operator') => fetch(`${base}/v1/admin${path}`, { method, headers: { authorization: `Bearer ${t}` } });
+    for (let i = 0; i < 3; i++) { expect((await seatOf(bad, 'BCDEF2')).voice).not.toBeNull(); const A = await enter(await guest(), `CDEFG${i + 2}`), B = await enter(bad, `CDEFG${i + 2}`); await until(() => A.r.state.villagers?.size === 2); for (let k = 0; k < 3; k++) A.r.send('report', { to: B.r.sessionId, reason: 'words' }); await until(() => A.noted.length === 3); A.r.send('report', { to: 'nobody', reason: 'words' }); await Promise.all([A.r.leave(), B.r.leave()]); }
+    expect((await seatOf(bad, 'BCDEF2')).voice).toBeNull(); const Q = await enter(bad, 'DEFGH2'); await until(() => Q.r.state.villagers?.size === 1); Q.r.send('voice', { on: true }); await new Promise(r => setTimeout(r, 250)); expect(Q.r.state.villagers.get(Q.r.sessionId).voice).toBe(false); await Q.r.leave();
+    for (const t of ['', 'wrong']) expect((await admin('GET', '/reports', t)).status).toBe(404); const open = await (await admin('GET', '/reports')).json() as any, about = open.players.filter((p: any) => p.player === bad.player.id); expect(about.length).toBeGreaterThanOrEqual(3); expect(JSON.stringify(open)).not.toContain('fromId');
+    for (const r of about) expect((await admin('DELETE', `/reports/${r.id}`)).status).toBe(204); expect((await seatOf(bad, 'BCDEF2')).voice).not.toBeNull(); expect((await admin('DELETE', `/players/${bad.player.id}`)).status).toBe(204); expect((await call('GET', '/me', bad)).status).toBe(401);
+  });
+  it('takes reports about the talking friend, and nothing else', async () => {
+    const a = await guest(); expect((await call('POST', '/companion/report', a, { said: 'Something odd', reason: 'wrong' })).status).toBe(204); expect((await call('POST', '/companion/report', a, { said: 'x', reason: 'boring' })).status).toBe(400); expect((await call('POST', '/companion/report', undefined, { said: 'x', reason: 'wrong' })).status).toBe(401);
+  });
 });
 
 describe('the server', () => {

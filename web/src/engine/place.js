@@ -9,7 +9,7 @@ import { greeting, lookOf } from '../world/styles';
 import { countryName, flag } from '../world/countries';
 
 export const EDGE = 44, START = { x: 0, z: 10.5 };
-const rng = s => () => (s = Math.imul(s ^ s >>> 15, 1 | s), s = s + Math.imul(s ^ s >>> 7, 61 | s) ^ s, ((s ^ s >>> 14) >>> 0) / 4294967296), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3();
+export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 1 | s), s = s + Math.imul(s ^ s >>> 7, 61 | s) ^ s, ((s ^ s >>> 14) >>> 0) / 4294967296), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3();
 const compose = (x, y, z, ry, s = 1) => M4.compose(V.set(x, y, z), Q.setFromEuler(E.set(0, ry, 0)), SC.setScalar(s));
 
 /** Unpainted grass is black, bare earth is red: the same painting that the village ground understands. */
@@ -117,8 +117,8 @@ export class Place {
   inBox(x, z, y, pad) { return World.prototype.inBox.call(this, x, z, y, pad); }
   inLeaf(x, z, y) { return World.prototype.inLeaf.call(this, x, z, y); }
   ripple() { }
-  update(dt, t, hour, P) {
-    for (const m of this.movers) { const p = m.at(m.t); if (m.polite) { const dx = P.x - p[0], dz = P.z - p[2], ahead = dx * Math.sin(p[3]) + dz * Math.cos(p[3]), side = Math.abs(dx * Math.cos(p[3]) - dz * Math.sin(p[3])), stop = ahead > -2.4 && ahead < 5 && side < 1.7; m.v += ((stop ? 0 : 1) - m.v) * Math.min(1, dt * (stop ? 9 : 2)); if (stop && m.v < .05) m.v = 0; } m.t += dt * m.v; const q = m.at(m.t); m.o.position.set(q[0], q[1], q[2]); m.o.rotation.y = q[3]; }
+  update(dt, t, hour, P, eye) {
+    for (const m of this.movers) { const p = m.at(m.t); if (m.polite) { const near = o => { const dx = o.x - p[0], dz = o.z - p[2], ahead = dx * Math.sin(p[3]) + dz * Math.cos(p[3]); return ahead > -2.4 && ahead < 5 && Math.abs(dx * Math.cos(p[3]) - dz * Math.sin(p[3])) < 1.7; }, stop = near(P) || !!eye && near(eye); m.v += ((stop ? 0 : 1) - m.v) * Math.min(1, dt * (stop ? 9 : 2)); if (stop && m.v < .05) m.v = 0; } m.t += dt * m.v; const q = m.at(m.t); m.o.position.set(q[0], q[1], q[2]); m.o.rotation.y = q[3]; }
     for (const w of this.walks) { const a = w.a; if (a.busy) { a.speed = 0; continue; } if (w.rest > 0) { w.rest -= dt; a.speed = 0; continue; } const [x, z] = w.line[w.leg], dx = x - a.pos.x, dz = z - a.pos.z, d = Math.hypot(dx, dz); if (d < .15) { w.leg ^= 1; w.rest = 1.5 + this.r() * 3; continue; } a.face(x, z, Math.min(1, dt * 4)); const block = Math.hypot(P.x - a.pos.x - dx / d * .7, P.z - a.pos.z - dz / d * .7) < .8; a.speed += ((block ? 0 : 1.15) - a.speed) * Math.min(1, dt * 5); const s = Math.min(d, a.speed * dt); a.pos.x += dx / d * s; a.pos.z += dz / d * s; this.collide(a.pos, .2); }
     if (this.globe) { this.globe.rotation.y += dt * .35; this.globe.position.y = 3.9 + Math.sin(t) * .12; } for (let i = 0; i < 9; i++) { const a = t * .13, x = Math.sin(a) * 26 + ((i + 1) >> 1) * (i & 1 ? 1 : -1) * .9, z = Math.cos(a) * 26 + (i >> 1) * .8; this.birds.setMatrixAt(i, compose(x, hour < 2.4 ? 14 + Math.sin(t * .8 + i) * .4 : -9, z, a + Math.PI / 2, 1.5)); } this.birds.instanceMatrix.needsUpdate = true;
     const n = G.uNight.value; this.lamps[0].intensity = n * 34; this.lamps[1].intensity = n * 34;

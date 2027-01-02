@@ -10,6 +10,7 @@ const speech = (page: Page) => page.addInitScript(() => {
 });
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date(2027, 0, 1, 12))); // the tests live on the first day
 const here = (page: Page, kind: string, code: string) => game(page, `(p => p && p.kind === '${kind}' && p.code === '${code}' && !__mitti.S.travelling)(__mitti.S.place)`);
+const leaves = async (page: Page) => { await page.locator('#pause').click(); await page.locator('#leave').click(); await expect(page.locator('#title')).toBeVisible(); await game(page, '!__mitti.S.place'); };
 async function hears(page: Page, words: string) { await expect(page.locator('#chat')).toHaveClass('idle', { timeout: 20_000 }); await page.evaluate(s => { (window as any).hears.push(s); }, words); await page.locator('#listen').click(); await expect(page.locator('#chat .heard')).toHaveText(words); }
 
 test('the child speaks, the friend answers aloud and the world changes', async ({ page }) => {
@@ -24,20 +25,26 @@ test('the child speaks, the friend answers aloud and the world changes', async (
 });
 
 test('a free conversation goes through the server, and simple wishes still work without it', async ({ page }) => {
-  await speech(page); const asked: any[] = []; let down = false;
+  await speech(page); const asked: any[] = [], told: any[] = []; let down = false; page.on('request', r => { if (r.url().endsWith('/v1/companion/report')) told.push(r.postDataJSON()); });
   await page.route('**/v1/status', async r => { const a = await r.fetch(); await r.fulfill({ json: { ...await a.json(), companion: true } }); });
   await page.route('**/v1/companion', async r => { if (down) return r.fulfill({ status: 409, json: { error: 'x', message: 'x' } }); asked.push(r.request().postDataJSON()); await r.fulfill({ json: { say: 'Look, a snowman!', actions: [{ do: 'build', name: 'snowman', parts: [{ shape: 'ball', x: 0, y: 0, z: 0, w: 1.4, h: 1.4, d: 1.4, turn: 0, color: '#ffffff' }, { shape: 'ball', x: 0, y: 1.2, z: 0, w: 1, h: 1, d: 1, turn: 0, color: '#ffffff' }] }] } }); });
   const errors = await open(page); await page.locator('#free').click(); await game(page, "__mitti.S.mode === 'play'"); await page.locator('#friend').click(); await expect(page.locator('#askvoice')).toContainText('AI service'); await page.evaluate(() => { (window as any).hears.push('build a snowman'); }); await page.locator('#friendon').click();
   await game(page, "__mitti.S.things.list.length === 1"); await expect(page.locator('#chat .said')).toHaveText('Look, a snowman!'); expect(asked[0]).toMatchObject({ text: 'build a snowman', lang: 'en', date: '2027-01-01', kind: 'village' });
+  await page.locator('#flag').click(); await page.locator('#chat .flags [data-v=wrong]').click(); await expect(page.locator('#chat .flags')).toHaveCount(0); await expect.poll(() => told).toMatchObject([{ said: 'Look, a snowman!', reason: 'wrong' }]);
   down = true; await hears(page, 'take me to Kenya'); await here(page, 'village', 'KE'); expect(errors).toEqual([]);
 });
 
-test('every kind of place opens from the title, can be walked through, and leads home', async ({ page }) => {
+test('a place opens from the title, can be walked through, and leads home', async ({ page }) => {
   const errors = await open(page); await page.locator('#world').click(); await expect(page.locator('#today')).toContainText('2027'); await page.locator('#find').fill('norge'); await expect(page.locator('#lands button')).toHaveCount(1); await page.locator('#lands [data-v=NO]').click(); await page.locator('#goplace').click(); await here(page, 'village', 'NO'); await game(page, "__mitti.S.things.lying > .5");
   const z = await page.evaluate(() => (window as any).__mitti.S.player.pos.z); await page.keyboard.down('w'); await game(page, `__mitti.S.player.pos.z < ${z} - 2`); await page.keyboard.up('w');
-  for (const [kind, code] of [['town', 'EG'], ['city', 'IN']] as const) { await page.locator('#globe').click(); await page.locator(`#kinds [data-v=${kind}]`).click(); await page.locator(`#lands [data-v=${code}]`).click(); await page.locator('#goplace').click(); await here(page, kind, code); }
+  await leaves(page); expect(errors).toEqual([]);
+});
+
+test('from one place the globe leads to the next, where neighbours greet in their own language', async ({ page }) => {
+  const errors = await open(page); await page.locator('#world').click(); await page.locator('#kinds [data-v=town]').click(); await page.locator('#lands [data-v=EG]').click(); await page.locator('#goplace').click(); await here(page, 'town', 'EG');
+  await page.locator('#globe').click(); await page.locator('#kinds [data-v=city]').click(); await page.locator('#lands [data-v=IN]').click(); await page.locator('#goplace').click(); await here(page, 'city', 'IN');
   await page.evaluate(() => { const S = (window as any).__mitti.S, a = S.actors.find((o: any) => o !== S.player && o !== S.friend); S.player.pos.set(a.pos.x + .9, 0, a.pos.z); }); await expect(page.locator('#act')).toHaveClass(/on/); await page.keyboard.press('e'); await expect(page.locator('#talk')).toContainText('नमस्ते', { timeout: 15_000 }); await game(page, "document.querySelector('#talk').textContent.includes('नमस्ते')"); await page.keyboard.press('e'); await game(page, '!__mitti.S.busy');
-  await page.locator('#pause').click(); await page.locator('#leave').click(); await expect(page.locator('#title')).toBeVisible(); await game(page, '!__mitti.S.place'); expect(errors).toEqual([]);
+  await leaves(page); expect(errors).toEqual([]);
 });
 
 test('every day celebrates something, and a real person\'s work can be visited and heard', async ({ page }) => {

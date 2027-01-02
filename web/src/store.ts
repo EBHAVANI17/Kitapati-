@@ -50,12 +50,23 @@ export interface UIState {
   companion: boolean;
   /** The inspiring people whose story the child has heard. */
   met: string[];
+  /** The child's own pages and the corner for parents. */
+  panel: Panel | null;
+  /** Buttons of a small game: `lit` is the one that sounds, -1 means listen and -2 means your turn. */
+  pads: { items: { icon?: string; label: string; color?: string }[]; lit: number; wish?: string } | null;
+  /** The step of the first lesson that is being shown; null when it is over. */
+  tour: number | null;
+  /** What the child is riding. */
+  riding: 'cycle' | 'motorbike' | 'car' | 'auto' | null;
+  /** The other children in this village, by the names the game gave them. */
+  others: { id: string; name: string }[];
 }
+export type Panel = 'me' | 'home' | 'gifts' | 'parents';
 
 export const useUI = create<UIState>()(() => ({
   phase: 'loading', progress: 0, failed: false, region: 'andhra', lang: 'te', who: 'girl', canResume: false, hud: false,
   task: '', taskCount: '', action: null, controls: 'all', toast: null, talk: null, advance: null, skip: null,
-  marigolds: 0, best: 0, muted: false, paused: false, free: false, hour: '0', album: false, physics: false, online: false, together: false, children: 0, voiceReady: false, voice: 'off', speaking: false, place: null, exploring: false, tongue: 'en', companion: false, met: [],
+  marigolds: 0, best: 0, muted: false, paused: false, free: false, hour: '0', album: false, physics: false, online: false, together: false, children: 0, voiceReady: false, voice: 'off', speaking: false, place: null, exploring: false, tongue: 'en', companion: false, met: [], panel: null, pads: null, tour: null, riding: null, others: [],
 }));
 
 export const ui = () => useUI.getState();

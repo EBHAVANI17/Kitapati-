@@ -35,6 +35,8 @@ export const api = {
   leaderboard: (board: shared.Board, period: shared.Period) => ask(shared.leaderboard, 'GET', `/leaderboards/${board}?period=${period}`),
   sendScore: (board: shared.Board, score: number, region: string) => request('POST', `/leaderboards/${board}`, { score, region }),
   companion: (q: shared.CompanionRequest) => ask(shared.companionReply, 'POST', '/companion', q),
-  enterVillage: async (region: string, who: string, code?: string) => await (await request('POST', '/village', { region, who, code })).json() as { seat: any; voice: shared.IceConfig | null },
+  enterVillage: async (region: string, who: string, look: string, code?: string) => await (await request('POST', '/village', { region, who, look, code })).json() as { seat: any; voice: shared.IceConfig | null },
+  /** Sends one answer of the AI friend to the people who run this village. */
+  reportReply: (said: string, reason: shared.ReplyReason) => request('POST', '/companion/report', { said, reason }),
   makeVillageCode: async () => (await (await request('POST', '/village/code')).json() as { code: string }).code,
 };

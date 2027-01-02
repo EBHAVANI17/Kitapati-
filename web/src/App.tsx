@@ -10,8 +10,10 @@ import { Talk } from './ui/Talk';
 import { Menu } from './ui/Menu';
 import { DayEnd } from './ui/DayEnd';
 import { Album } from './ui/Album';
+import { Rest } from './ui/Rest';
 
 const Explore = lazy(() => import('./ui/Explore'));
+const Panels = lazy(() => import('./ui/Panels'));
 const Together = lazy(() => import('./ui/Together')); // the online part is downloaded only when it is opened
 
 export function App() {
@@ -30,12 +32,15 @@ export function App() {
     <Album />
     <WideWorld />
     <OnlineVillage />
+    <OwnPages />
+    <Rest />
     <Loading />
   </>;
 }
 
 const WideWorld = () => useUI(s => s.exploring) ? <Suspense><Explore /></Suspense> : null;
 const OnlineVillage = () => useUI(s => s.together) ? <Suspense><Together /></Suspense> : null;
+const OwnPages = () => useUI(s => s.panel) ? <Suspense><Panels /></Suspense> : null;
 
 function SkipButton() {
   useUI(s => s.lang);

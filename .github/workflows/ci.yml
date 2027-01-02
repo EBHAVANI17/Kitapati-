@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { tests: [online, village, 'world -g "every country"', 'world --grep-invert "every country"'] }
+      matrix: { tests: [online, village, kid, 'world -g "every country"', 'world --grep-invert "every country"'] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

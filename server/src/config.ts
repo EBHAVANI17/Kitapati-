@@ -28,10 +28,13 @@ const schema = z.object({
   /** Answers per day, for one player and for everybody together: a ceiling on cost. */
   COMPANION_PLAYER_LIMIT: z.coerce.number().int().min(0).default(150),
   COMPANION_TOTAL_LIMIT: z.coerce.number().int().min(0).default(2000),
+  /** Lets the person who runs the server read and settle reports. Empty switches that off. */
+  ADMIN_TOKEN: z.string().default(''),
   RATE_LIMIT: flag.default(true),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
 }).refine(c => c.NODE_ENV !== 'production' || !!c.DATABASE_URL, { message: 'DATABASE_URL is required in production', path: ['DATABASE_URL'] })
   .refine(c => !c.TURN_URLS.length || c.TURN_SECRET.length >= 16, { message: 'TURN_URLS needs a TURN_SECRET of at least 16 characters', path: ['TURN_SECRET'] })
+  .refine(c => !c.ADMIN_TOKEN || c.ADMIN_TOKEN.length >= 24, { message: 'ADMIN_TOKEN needs at least 24 characters', path: ['ADMIN_TOKEN'] })
   .transform(c => c.NODE_ENV === 'development' && !c.ALLOWED_ORIGINS.length ? { ...c, ALLOWED_ORIGINS: ['http://localhost:5173'] } : c);
 
 export type Config = z.infer<typeof schema>;

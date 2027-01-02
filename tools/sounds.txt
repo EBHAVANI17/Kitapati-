@@ -1,0 +1,57 @@
+flute|2.8|Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_A3_rr1_Main.wav
+flute|2.8|Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_A4_rr1_Main.wav
+flute|2.8|Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_C3_rr1_Main.wav
+flute|2.8|Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_C4_rr1_Main.wav
+flute|2.8|Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_E3_rr1_Main.wav
+flute|2.8|Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_E4_rr1_Main.wav
+flute|2.8|Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_G3_rr1_Main.wav
+flute|2.8|Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_G4_rr1_Main.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/B2_f_1.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/B3_mf_1.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/C#4_mf_1.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/D#3_mf_1.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/D#4_mf_1.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/F#3_mf_1.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/F#4_mf_1.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/G#3_mf_1.wav
+zither|2.4|Chordophones/Zithers/Dan Tranh/Normal/G#4_mf_1.wav
+strum|2.2|Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_A2_vl2_rr1.wav
+strum|2.2|Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_D3_vl2_rr1.wav
+strum|2.2|Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_A3_vl2_rr1.wav
+strum|2.2|Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_A4_vl2_rr1.wav
+strum|2.2|Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_D4_vl2_rr1.wav
+strum|2.2|Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_F#3_vl2_rr1.wav
+strum|2.2|Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_F#4_vl2_rr1.wav
+kalimba|1.8|Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_B2_k8_vl3_rr2.wav
+kalimba|1.8|Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_B3_k12_vl3_rr2.wav
+kalimba|1.8|Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_F#3_k10_vl3_rr2.wav
+kalimba|1.8|Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_F#4_k14_vl3_rr2.wav
+balafon|1.3|Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_C#3_vl2_rr1_Mid.wav
+balafon|1.3|Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_C4_vl2_rr1_Mid.wav
+balafon|1.3|Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_C5_vl2_rr1_Mid.wav
+balafon|1.3|Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_F3_vl2_rr1_Mid.wav
+balafon|1.3|Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_F4_vl2_rr1_Mid.wav
+harp|2.4|Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#2_v2_RR1.wav
+harp|2.4|Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#3_v2_RR1.wav
+harp|2.4|Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C5_v2_RR1.wav
+harp|2.4|Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D2_v2_RR1.wav
+harp|2.4|Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D3_v2_RR1.wav
+harp|2.4|Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D4_v2_RR1.wav
+harp|2.4|Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#3_v2_RR1.wav
+harp|2.4|Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#4_v2_RR1.wav
+drum|0.9|Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr1.wav
+drum|0.9|Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr1.wav
+drum|0.9|Membranophones/Struck Membranophones/Darbuka/Darbuka_3_hit_vl2_rr1.wav
+drum|0.9|Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl2_rr1.wav
+drum|0.9|Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl2_rr1.wav
+frame|1.3|Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hand_rr1_Sum.wav
+frame|1.3|Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav
+frame|1.3|Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav
+frame|1.3|Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr1_Sum.wav
+shaker|0.4|Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr1.wav
+shaker|0.4|Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Up_rr1.wav
+cymbal|2.0|Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav
+clap|0.5|Idiophones/Struck Idiophones/Claps/Clap_rr1.wav
+clap|0.5|Idiophones/Struck Idiophones/Claps/Clap_rr2.wav
+bell|2.6|Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav
+bell|2.6|Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_3.wav

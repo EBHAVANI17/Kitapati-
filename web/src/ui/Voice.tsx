@@ -3,6 +3,7 @@ import { t } from '../engine/i18n.js';
 import { toast } from '../engine/ui.js';
 import { startVoice, stopVoice, toggleMic } from '../online/voice';
 import { useUI } from '../store';
+import { Locked } from './Gate';
 import { Icon } from './Icons';
 
 /** The microphone button. The first tap always explains who can hear before anything is switched on. */
@@ -14,9 +15,9 @@ export default function Voice() {
   return <>
     <button id="voice" className={`${voice}${speaking ? ' speaking' : ''}`} aria-label={label} aria-pressed={voice === 'on'} onClick={tap}><Icon name={voice === 'on' ? 'mic' : voice === 'listen' ? 'sound' : 'micoff'} /></button>
     {voice !== 'off' && <button id="hangup" aria-label={t('v_stop')} onClick={() => { stopVoice(); toast(t('v_stopped'), 1200, true); }}><Icon name="hangup" /></button>}
-    {asking && <div id="askvoice" role="dialog" aria-modal="true" aria-labelledby="avt"><div className="card">
-      <h2 id="avt">{t('v_title')}</h2><p>{t('v_who')}</p><p className="adult">{t('o_adult')}</p>
+    {asking && <div id="askvoice" role="dialog" aria-modal="true" aria-labelledby="avt"><div className="card"><Locked door="voice" onBack={() => setAsking(false)}>
+      <h2 id="avt">{t('v_title')}</h2><p>{t('v_who')}</p><ul className="rules">{['s_1', 's_2', 's_3'].map(k => <li key={k}>{t(k)}</li>)}</ul>
       <button id="voiceon" className="main" disabled={busy} autoFocus onClick={() => void start()}>{t('v_start')}</button><button className="line" onClick={() => setAsking(false)}>{t('o_back')}</button>
-    </div></div>}
+    </Locked></div></div>}
   </>;
 }

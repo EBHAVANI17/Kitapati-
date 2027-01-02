@@ -16,13 +16,14 @@ import type { Store } from './db/client';
 import { ApiError } from './errors';
 import { companionService, type Brain, claude } from './modules/companion';
 import { playerService } from './modules/players';
+import { safetyService } from './modules/safety';
 import { saveService } from './modules/saves';
 import { scoreService } from './modules/scores';
 import auth from './plugins/auth';
 import { routes } from './routes';
 import { VillageRoom } from './village/room';
 
-export const VERSION = '4.1.0';
+export const VERSION = '5.0.0';
 
 /** Puts the API, the live village and (optionally) the game itself behind one address. */
 export async function buildApp(config: Config, store: Store, brain: Brain | null = config.ANTHROPIC_API_KEY ? claude(config) : null) {
@@ -53,7 +54,7 @@ export async function buildApp(config: Config, store: Store, brain: Brain | null
   await app.register(swagger, { openapi: { info: { title: 'Mitti API', version: VERSION, description: 'Guest players, cloud saves, leaderboards and the shared village.' }, components: { securitySchemes: { token: { type: 'http', scheme: 'bearer' } } } }, transform: jsonSchemaTransform });
   if (config.NODE_ENV !== 'production') await app.register(swaggerUi, { routePrefix: '/docs' });
 
-  const services = { players: playerService(store.db), saves: saveService(store.db), scores: scoreService(store.db), companion: brain && companionService(store.db, brain, config) };
+  const services = { players: playerService(store.db), saves: saveService(store.db), scores: scoreService(store.db), safety: safetyService(store.db), companion: brain && companionService(store.db, brain, config) };
   await app.register(auth, services);
   await app.register(routes, { prefix: '/v1', services, version: VERSION, config });
   app.get('/health', { schema: { hide: true } }, async () => ({ ok: true }));
@@ -66,10 +67,10 @@ export async function buildApp(config: Config, store: Store, brain: Brain | null
 
   // The village shares Fastify's port. Its own matchmaking addresses are never opened: seats come only from POST /v1/village.
   const transport = new WebSocketTransport({ noServer: true, maxPayload: 16 * 1024 }), village = new Server({ transport, greet: false, gracefullyShutdown: false });
-  village.define(VILLAGE_ROOM, VillageRoom).filterBy(['region', 'code']);
+  village.define(VILLAGE_ROOM, VillageRoom, { safety: services.safety }).filterBy(['region', 'code']);
   transport.attachToServer(app.server as HttpServer); await matchMaker.accept();
 
-  const tidy = setInterval(() => void Promise.all([services.players.tidy(), services.companion?.tidy()]).catch(err => app.log.error({ err }, 'tidy-up failed')), 86_400_000); tidy.unref();
+  const tidy = setInterval(() => void Promise.all([services.players.tidy(), services.safety.tidy(), services.companion?.tidy()]).catch(err => app.log.error({ err }, 'tidy-up failed')), 86_400_000); tidy.unref();
   app.addHook('preClose', async () => { clearInterval(tidy); await village.gracefullyShutdown(false); });
   app.addHook('onClose', () => store.close());
   return { app, services };

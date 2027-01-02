@@ -28,7 +28,17 @@ export const story = z.object({
 });
 export type Story = z.infer<typeof story>;
 export const records = z.partialRecord(board, z.number().min(0).max(100));
-export const progress = z.object({ story: story.nullable(), records });
+/** What the child wears, as six small numbers: top, skirt or trousers, trim, pattern, skin, and something extra. 0 keeps the village's own clothes. */
+export const lookCode = z.string().regex(/^\d{1,2}(\.\d{1,2}){5}$/);
+/** One place in the yard for each letter: which thing stands there, 0 for none. */
+export const homeCode = z.string().regex(/^\d{1,2}(\.\d{1,2}){7}$/);
+const names = (max: number) => z.array(z.string().regex(/^[A-Za-z0-9-]{1,24}$/)).max(max);
+/** More than two years of daily gifts, which still fits into one save. */
+export const MOST_GIFTS = 800;
+/** Everything collected: gift days, countries visited, people met, things made and trees planted. */
+export const treasures = z.object({ look: lookCode.optional(), home: homeCode.optional(), gifts: z.array(z.iso.date()).max(MOST_GIFTS), bonus: z.array(z.iso.date()).max(MOST_GIFTS), stamps: names(260), met: names(80), made: names(80), trees: names(260) });
+export type Treasures = z.infer<typeof treasures>;
+export const progress = z.object({ story: story.nullable(), records, treasures: treasures.optional() });
 export type Progress = z.infer<typeof progress>;
 
 export const player = z.object({ id: z.uuid(), nickname, createdAt: z.iso.datetime() });
@@ -58,7 +68,7 @@ export const transferCode = codeOf(TRANSFER_CODE_LENGTH), villageCode = codeOf(V
 export const transfer = z.object({ code: z.string(), expiresAt: z.iso.datetime() });
 
 /** Joining a village: with a code to meet friends, without one to join whoever is there. */
-export const villageRequest = z.object({ region: regionId, who, code: villageCode.optional() });
+export const villageRequest = z.object({ region: regionId, who, code: villageCode.optional(), look: lookCode.optional() });
 export const VILLAGE_ROOM = 'village', VILLAGE_SIZE = 8, WORLD_LIMIT = 45, SEND_MS = 100;
 /** What a child can be seen doing. There is no written chat, and voice exists only in villages joined with a code. */
 export const POSES = ['idle', 'wave', 'cheer', 'sit', 'swing', 'carry'] as const;
@@ -67,6 +77,19 @@ export const move = z.object({
   ry: z.number().min(-1000).max(1000), speed: z.number().min(0).max(8), pose: z.number().int().min(0).max(POSES.length - 1),
 });
 export type Move = z.infer<typeof move>;
+
+/** Telling the village about a child who behaves badly. There is no free text, so nothing private can be written here. */
+export const REPORT_REASONS = ['words', 'behaviour', 'other'] as const;
+export const reportReason = z.enum(REPORT_REASONS);
+export type ReportReason = z.infer<typeof reportReason>;
+export type ReplyReason = typeof REPLY_REASONS[number];
+export const villagerReport = z.object({ to: z.string().max(40), reason: reportReason });
+export const villagerBlock = z.object({ to: z.string().max(40) });
+/** This many different children must report somebody within a week before their voice is paused. */
+export const QUIET_AFTER = 3;
+/** An answer of the talking friend that was not right. Only this one answer is sent. */
+export const REPLY_REASONS = ['unsafe', 'wrong', 'other'] as const;
+export const replyReport = z.object({ said: z.string().trim().min(1).max(600), reason: z.enum(REPLY_REASONS) });
 
 /** Voice: the server only passes these introductions between two phones; the sound itself never reaches it. */
 export const voiceSwitch = z.object({ on: z.boolean() });
@@ -80,7 +103,7 @@ export const PLACE_KINDS = ['village', 'town', 'city'] as const;
 export const placeKind = z.enum(PLACE_KINDS);
 export type PlaceKind = z.infer<typeof placeKind>;
 export const TIMES = ['morning', 'afternoon', 'evening', 'night'] as const, WEATHERS = ['clear', 'rain', 'snow'] as const, MOVES = ['dance', 'jump', 'sit', 'wave', 'run', 'stop'] as const;
-export const THINGS = ['car', 'train', 'plane', 'rocket', 'robot', 'ball', 'cake', 'tree', 'flower', 'castle', 'fireworks'] as const;
+export const THINGS = ['car', 'cycle', 'motorbike', 'auto', 'train', 'plane', 'rocket', 'robot', 'ball', 'cake', 'tree', 'flower', 'castle', 'fireworks'] as const;
 export const SHAPES = ['box', 'ball', 'cone', 'tube', 'dome', 'roof', 'ring'] as const;
 const metres = z.number().transform(n => Math.max(-6, Math.min(12, n))), size = z.number().transform(n => Math.max(.02, Math.min(10, Math.abs(n))));
 /** One simple solid. x, z: centre; y: height of its underside. */
@@ -111,5 +134,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   const further = !a.story ? b.story : !b.story ? a.story : b.story.stage > a.story.stage ? b.story : a.story;
   const best: Progress['records'] = {};
   for (const k of BOARD_IDS) { const n = Math.max(a.records[k] ?? 0, b.records[k] ?? 0); if (n) best[k] = n; }
-  return { story: further, records: best };
+  const x = a.treasures, y = b.treasures, both = <T,>(p: T[], q: T[]) => [...new Set([...p, ...q])];
+  const treasures = !x ? y : !y ? x : { look: y.look ?? x.look, home: y.home ?? x.home, gifts: both(x.gifts, y.gifts).sort().slice(-MOST_GIFTS), bonus: both(x.bonus, y.bonus).sort().slice(-MOST_GIFTS), stamps: both(x.stamps, y.stamps), met: both(x.met, y.met), made: both(x.made, y.made), trees: both(x.trees, y.trees) };
+  return { story: further, records: best, ...(treasures && { treasures }) };
 }

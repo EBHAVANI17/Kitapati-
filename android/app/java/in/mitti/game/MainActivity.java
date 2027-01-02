@@ -12,6 +12,8 @@ import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -22,6 +24,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -60,12 +64,23 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Files());
         web.setWebChromeClient(new Microphone());
         setContentView(web);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT >= 33) BackGesture.listen(this);
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        if (focus) hideBars();
+    }
+
+    /** The game fills the screen; a swipe from the edge shows the phone's own bars for a moment. */
+    @SuppressWarnings("deprecation") private void hideBars() {
+        View all = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = all.getWindowInsetsController();
+            if (bars != null) { bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); bars.hide(WindowInsets.Type.systemBars()); }
+        } else all.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
@@ -73,8 +88,18 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onDestroy() { speech.close(); web.destroy(); super.onDestroy(); }
 
+    /** Android 13 and later: apps made for Android 16 no longer receive onBackPressed. */
+    private static class BackGesture implements OnBackInvokedCallback {
+        private final MainActivity game;
+        private BackGesture(MainActivity game) { this.game = game; }
+        static void listen(MainActivity game) { game.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, new BackGesture(game)); }
+        @Override public void onBackInvoked() { game.back(); }
+    }
+
+    @Override public void onBackPressed() { back(); }
+
     /** Back opens the pause menu, closes a menu, and leaves the game only from the title. */
-    @Override public void onBackPressed() {
+    private void back() {
         web.evaluateJavascript("!!(window.mittiBack && window.mittiBack())", new Back());
     }
 
@@ -174,7 +199,7 @@ public class MainActivity extends Activity {
     }
 
     private static class App {
-        @JavascriptInterface public String version() { return "4.1"; }
+        @JavascriptInterface public String version() { return "5.0"; }
     }
 
     private class Files extends WebViewClient {
@@ -185,7 +210,8 @@ public class MainActivity extends Activity {
         }
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
             String path = req.getUrl().getPath();
-            if (HOST.equals(req.getUrl().getHost()) && path != null && !path.contains("..")) {
+            if (!HOST.equals(req.getUrl().getHost())) return null; // the online village, in a build that has one
+            if (path != null && !path.contains("..")) {
                 String type = types.get(path.substring(path.lastIndexOf('.') + 1));
                 try {
                     boolean text = type != null && (type.startsWith("text/") || type.endsWith("json"));

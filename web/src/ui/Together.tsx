@@ -7,6 +7,8 @@ import { forget, start, useOnline } from '../online/sync';
 import { enterVillage, nameOf } from '../online/village';
 import { setUI, useUI } from '../store';
 import { Choice } from './Choice';
+import { Locked } from './Gate';
+import { store } from '../storage';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } } });
 const num = (n: number) => new Intl.NumberFormat(lang()).format(n);
@@ -20,7 +22,7 @@ export default function Together() {
     <QueryClientProvider client={client}>
       <section id="together" role="dialog" aria-modal="true" aria-labelledby="ot">
         <header><h2 id="ot">{t('o_title')}</h2><button id="otx" className="line" onClick={() => setUI({ together: false })}>{t('close')}</button></header>
-        <div className="body">{player ? <><Village name={nameOf(player.nickname)} /><Scores /><MyDay /></> : <TurnOn />}</div>
+        <div className="body"><Locked door="online" onBack={() => setUI({ together: false })}>{player ? <><Village name={nameOf(player.nickname)} /><Scores /><MyDay /></> : <TurnOn />}</Locked></div>
       </section>
     </QueryClientProvider>
   );
@@ -35,8 +37,13 @@ function TurnOn() {
   </>;
 }
 
+/** Read once before the first meeting with other children. */
+function Rules({ onOk }: { onOk: () => void }) { return <div className="sure" id="rules"><h3>{t('s_title')}</h3><ul className="rules">{['s_1', 's_2', 's_3'].map(k => <li key={k}>{t(k)}</li>)}</ul><button id="sok" className="main" onClick={onOk}>{t('s_ok')}</button></div>; }
+
 function Village({ name }: { name: string }) {
+  const [read, setRead] = useState(() => !!store.get('safe'));
   const go = useMutation({ mutationFn: (code?: string) => enterVillage(code) }), make = useMutation({ mutationFn: api.makeVillageCode });
+  if (!read) return <Rules onOk={() => { store.set('safe', 1); setRead(true); }} />;
   return <>
     <p className="name"><span>{t('o_you')}</span><b id="oname">{name}</b></p>
     <button id="ogo" className="main" disabled={go.isPending} onClick={() => go.mutate(undefined)}>{t('o_enter')}</button>

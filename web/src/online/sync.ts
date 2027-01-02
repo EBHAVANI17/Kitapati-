@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { BOARD_IDS, MEMORY_IDS, mergeProgress, story, type Board, type Player, type Progress, type Session } from '@mitti/shared';
-import { refreshResume } from '../engine/game.js';
+import { arrangeYard, dressUp, refreshResume } from '../engine/game.js';
+import { mine, NO_HOME, NO_LOOK, takeTreasures } from '../kid/treasures';
 import { store } from '../storage';
 import { ui } from '../store';
 import { api, RequestError, token } from './api';
@@ -17,9 +18,9 @@ const mark = (s: string) => { let h = s.length; for (let i = 30; i < s.length; i
 const toBlob = async (dataUrl: string) => { const raw = atob(dataUrl.slice(dataUrl.indexOf(',') + 1)); return new Blob([Uint8Array.from(raw, c => c.charCodeAt(0))], { type: 'image/jpeg' }); };
 const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 
-const readLocal = (): Progress => { const s = story.safeParse(store.get('save')), rec = store.get<Record<string, number>>('rec') ?? {}, records: Progress['records'] = {}; for (const k of BOARD_IDS) if (rec[k]) records[k] = rec[k]; return { story: s.success ? s.data : null, records }; };
+const readLocal = (): Progress => { const s = story.safeParse(store.get('save')), rec = store.get<Record<string, number>>('rec') ?? {}, records: Progress['records'] = {}; for (const k of BOARD_IDS) if (rec[k]) records[k] = rec[k]; const { look, home, ...kept } = mine(); return { story: s.success ? s.data : null, records, treasures: { ...kept, ...(look !== NO_LOOK && { look }), ...(home !== NO_HOME && { home }) } }; };
 let quiet = false; // our own writes must not start another round
-const writeLocal = (p: Progress) => { quiet = true; store.set('rec', { ...store.get<Record<string, number>>('rec'), ...p.records }); if (ui().phase === 'title') { store.set('save', p.story); refreshResume(); } quiet = false; };
+const writeLocal = (p: Progress) => { quiet = true; store.set('rec', { ...store.get<Record<string, number>>('rec'), ...p.records }); if (ui().phase === 'title') { store.set('save', p.story); refreshResume(); } if (p.treasures) { const { look, home } = mine(); takeTreasures(p.treasures); if (mine().look !== look && !ui().panel) dressUp(); if (mine().home !== home) arrangeYard(); } quiet = false; };
 
 let timer: ReturnType<typeof setTimeout> | undefined, running: Promise<void> | null = null, again = false, stopWatching: (() => void) | undefined;
 export const syncSoon = (ms = 4000) => { clearTimeout(timer); timer = setTimeout(() => void syncNow(), ms); };
@@ -55,7 +56,7 @@ function report(board: Board, score: number) {
 /** Runs at every start of the game once a child has turned the online village on. */
 export async function start(session?: Session) {
   if (session) { token.set(session.token); store.set('cloud', { revision: 0, pictures: {} }); useOnline.setState({ player: session.player }); }
-  results.report = report; stopWatching?.(); stopWatching = store.watch(key => { if (!quiet && (key === 'save' || key === 'rec' || key === 'mem')) syncSoon(); });
+  results.report = report; stopWatching?.(); stopWatching = store.watch(key => { if (!quiet && (key === 'save' || key === 'rec' || key === 'mem' || key === 'mine')) syncSoon(); });
   if (!session) try { useOnline.setState({ player: await api.me() }); } catch (e) { if (e instanceof RequestError && e.status === 401) { forget(); return; } useOnline.setState({ trouble: true }); syncSoon(60_000); return; }
   await syncNow();
 }

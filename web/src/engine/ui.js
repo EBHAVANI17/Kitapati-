@@ -2,7 +2,7 @@ import { play } from './audio.js';
 import { ui, setUI } from '../store';
 export const $ = i => document.getElementById(i);
 
-export const input = { x: 0, y: 0, lx: 0, ly: 0, jump: false, act: false, held: false, keys: {} };
+export const input = { x: 0, y: 0, lx: 0, ly: 0, jump: false, act: false, held: false, pad: -1, dragT: 0, keys: {} };
 export function initInput(canvas) {
   const st = $('stick'), knob = st.firstElementChild; let sid = null, lid = null, sx = 0, sy = 0, px = 0, py = 0;
   const move = e => { let x = (e.clientX - sx) / 48, y = (e.clientY - sy) / 48; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } input.x = x; input.y = y; knob.style.transform = `translate(${x * 34}px,${y * 34}px)`; };
@@ -14,7 +14,7 @@ export function initInput(canvas) {
   A.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); });
   $('jump').addEventListener('pointerdown', e => { e.preventDefault(); input.jump = true; });
   const K = { w: 'u', arrowup: 'u', s: 'd', arrowdown: 'd', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
-  addEventListener('keydown', e => { if (e.repeat) return; const k = e.key.toLowerCase(); if (K[k]) input.keys[K[k]] = 1; if (k === ' ') input.jump = true; if (k === 'e' || k === 'enter') { input.held = true; if (ui().talk) ui().advance?.(); else if (ui().action) input.act = true; } });
+  addEventListener('keydown', e => { if (e.repeat) return; const k = e.key.toLowerCase(); if (K[k]) input.keys[K[k]] = 1; if (k === ' ') input.jump = true; if (ui().pads && k >= '1' && k <= String(ui().pads.items.length)) input.pad = k - 1; if (k === 'e' || k === 'enter') { input.held = true; if (ui().talk) ui().advance?.(); else if (ui().action) input.act = true; } });
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (K[k]) input.keys[K[k]] = 0; if (k === 'e' || k === 'enter') input.held = false; });
   addEventListener('blur', () => { input.keys = {}; input.held = false; input.x = input.y = 0; }); addEventListener('contextmenu', e => e.preventDefault());
 }

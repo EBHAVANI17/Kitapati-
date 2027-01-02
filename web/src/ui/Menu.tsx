@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { t } from '../engine/i18n.js';
-import { chooseHour, chooseLang, choosePicture, chooseVolume, leave, openAlbum, openExplore, unpause } from '../engine/game.js';
+import { chooseHour, chooseLang, choosePicture, chooseVolume, leave, openAlbum, openExplore, openPanel, teach, unpause } from '../engine/game.js';
 import { store } from '../storage';
 import { useUI } from '../store';
 import { Choice } from './Choice';
@@ -23,6 +23,7 @@ function MenuCard() {
       <h3>{t('picture')}</h3><Choice id="pics" label={t('picture')} value={picture} onPick={k => { setPicture(k); choosePicture(k); }} options={['auto', 'smooth', 'fine'].map(k => ({ value: k, label: t(k) }))} />
       <h3>{t('language')}</h3><Choice id="langs2" label={t('language')} value={lang} onPick={chooseLang} options={languageOptions()} />
       {free && <div className="go sm"><button id="world2" className="line" lang={tongue} onClick={openExplore}>{w('explore', tongue)}</button></div>}
+      <div className="go sm"><button id="help" className="line" onClick={teach}>{t('p_help')}</button><button id="gifts2" className="line" onClick={() => openPanel('gifts')}>{t('p_gifts')}</button></div>
       <div className="go"><button id="mem2" className="line" onClick={openAlbum}>{t('album')}</button><button id="leave" className="line" hidden={phase !== 'play'} onClick={leave}>{t('leave')}</button></div>
     </div></section>
   );

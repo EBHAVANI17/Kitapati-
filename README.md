@@ -9,6 +9,12 @@ Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of ch
 <img src="docs/images/people.jpg" width="260" alt="A storyteller in Ghana beside a bamboo bicycle, under New Year bunting">
 </p>
 <p>
+<img src="docs/images/ride-bike.jpg" width="195" alt="A girl rides behind a neighbour on a red motorbike, both in helmets">
+<img src="docs/images/ride-auto.jpg" width="195" alt="Two friends in a green and yellow auto-rickshaw">
+<img src="docs/images/ride-car.jpg" width="195" alt="Three friends in a cream car on a village road">
+<img src="docs/images/look.jpg" width="195" alt="The dressing-up page with hats and colours">
+</p>
+<p>
 <img src="docs/images/world-village.jpg" width="195" alt="A village in Japan with a pagoda, a fruit stall and New Year bunting">
 <img src="docs/images/world-town.jpg" width="195" alt="A town square in France with a clock tower and a fountain">
 <img src="docs/images/world-city.jpg" width="195" alt="A hi-tech city in the Emirates with a glowing globe">
@@ -36,8 +42,17 @@ Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of ch
 | Free play | Swing | Swing higher and higher |
 | Free play | Explore the world | Visit a village, town or city in any country, by day or night, in sun, rain or snow |
 | Free play | Meet people who inspire | Visit the workplace of a real inventor, farmer, teacher, doctor or engineer and hear their story |
+| Free play | Rides | Pedal a cycle, or point the way while a grown-up drives a motorbike, a car or an auto-rickshaw. Helmets and seat belts first; the horn works |
+| Free play | Games in every country | Skipping rope, a race, planting a tree, a market stall, music and goal shooting |
+| Free play | Hands-on work | After their story, try the work of each inspiring person, such as digging a planting pit or building a bamboo cycle |
+| At home | My look, my home | Dress up, and decorate eight places in the yard |
+| At home | My treasures | A small gift each day, stamps from countries visited, and everything collected so far |
 | Free play | Talk with Mitti | Say a wish aloud; the friend answers and does it |
 | Online | Village with friends | Up to eight children walk, wave and talk together |
+
+## For parents
+
+Everything that listens or reaches the internet starts switched off and opens only after a grown-up's sum. The parents' corner also sets a daily play time and deletes all data. There are no advertisements, purchases or tracking. Children can hide or report another child, and report an answer of the AI. See the [privacy policy](docs/PRIVACY.md).
 
 ## Regions and languages
 
@@ -106,7 +121,7 @@ Needs Node 22 or newer. Development needs no database: the server runs PostgreSQ
 | `server/` | The API and live village. `src/modules` rules and queries, `src/routes.ts` addresses, `src/village` live rooms, `drizzle/` migrations |
 | `shared/` | Data shapes, limits and merge rules used by both |
 | `android/`, `blender/`, `tools/` | Android app, models, asset scripts |
-| `docs/` | [Reference projects](docs/REFERENCES.md) and [online play and privacy](docs/ONLINE.md) |
+| `docs/` | [Reference projects](docs/REFERENCES.md) [online play and privacy](docs/ONLINE.md), [privacy policy](docs/PRIVACY.md) and [Google Play guide](docs/GOOGLE_PLAY.md) |
 
 ## Adding a chapter
 
@@ -128,7 +143,7 @@ The files in `web/dist` also work alone on any static host; the online button th
 
 ## Android
 
-`android/build.sh` packs the game into an app; its first lines list the tools it needs. Without `VITE_API_URL` the app has no online village or free conversation; the built-in phrases still work through the phone's own speech services. Updates must be signed with the same `android/mitti.keystore`, which is excluded from git: keep a private backup.
+`android/build.sh` packs the game into `Mitti.apk` for a phone and `Mitti.aab` for Google Play ([step by step](docs/GOOGLE_PLAY.md)); its first lines list the tools it needs. Without `VITE_API_URL` the app has no online village or free conversation; the built-in phrases still work through the phone's own speech services. Updates must be signed with the same `android/mitti.keystore`, which is excluded from git: keep a private backup.
 
 Open-source software is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
