@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
             getWindow().setAttributes(p);
         }
         web = new WebView(this);
-        web.setBackgroundColor(0xff2a120a);
+        web.setBackgroundColor(0xfffbf3e3);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
     }
 
     private static class App {
-        @JavascriptInterface public String version() { return "4.0"; }
+        @JavascriptInterface public String version() { return "4.1"; }
     }
 
     private class Files extends WebViewClient {

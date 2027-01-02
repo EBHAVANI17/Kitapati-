@@ -8,6 +8,7 @@ const speech = (page: Page) => page.addInitScript(() => {
   const voice = (lang: string) => ({ lang, name: lang }), voices = ['en-US', 'hi-IN', 'es-ES'].map(voice); w.SpeechSynthesisUtterance = class { lang = ''; voice = null; onstart: any; onend: any; constructor(public text: string) { } };
   Object.defineProperty(w, 'speechSynthesis', { value: { getVoices: () => voices, cancel() { }, speak(u: any) { w.spoken.push([u.lang, u.text]); setTimeout(() => { u.onstart?.(); setTimeout(() => u.onend?.(), 120); }, 10); } } });
 });
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date(2027, 0, 1, 12))); // the tests live on the first day
 const here = (page: Page, kind: string, code: string) => game(page, `(p => p && p.kind === '${kind}' && p.code === '${code}' && !__mitti.S.travelling)(__mitti.S.place)`);
 async function hears(page: Page, words: string) { await expect(page.locator('#chat')).toHaveClass('idle', { timeout: 20_000 }); await page.evaluate(s => { (window as any).hears.push(s); }, words); await page.locator('#listen').click(); await expect(page.locator('#chat .heard')).toHaveText(words); }
 
@@ -39,10 +40,17 @@ test('every kind of place opens from the title, can be walked through, and leads
   await page.locator('#pause').click(); await page.locator('#leave').click(); await expect(page.locator('#title')).toBeVisible(); await game(page, '!__mitti.S.place'); expect(errors).toEqual([]);
 });
 
+test('every day celebrates something, and a real person\'s work can be visited and heard', async ({ page }) => {
+  await speech(page); const errors = await open(page); await page.locator('#world').click(); await expect(page.locator('#today em')).toHaveText('New Year'); await page.locator('#tabs [data-v=people]').click(); await expect(page.locator('#people article')).toHaveCount(18); await page.locator('#people [data-v=sawadogo] button').click();
+  await here(page, 'village', 'BF'); await game(page, "__mitti.S.place.person === 'sawadogo' && __mitti.S.target"); await page.evaluate(() => { const S = (window as any).__mitti.S, g = S.place.goal(); S.player.pos.set(g.x + .2, 0, g.z + 1.1); }); await expect(page.locator('#act')).toHaveClass(/on/); await page.keyboard.press('e');
+  await expect(page.locator('#line')).toContainText('to catch the rain.', { timeout: 20_000 }); expect(await page.evaluate(() => (window as any).spoken.at(-1)[1])).toContain('Burkina Faso'); await page.keyboard.press('e'); await expect(page.locator('#line')).toContainText('bushes.', { timeout: 20_000 }); await page.keyboard.press('e'); await game(page, "!__mitti.S.busy && !__mitti.S.place.goal()");
+  await page.locator('#globe').click(); await page.locator('#tabs [data-v=people]').click(); await expect(page.locator('#people [data-v=sawadogo] h3')).toContainText('✓'); expect(errors).toEqual([]);
+});
+
 const PARTS = 6;
 for (let part = 0; part < PARTS; part++) test(`every country and kind of place can be built with room to stand, ${part + 1} of ${PARTS}`, async ({ page }) => {
   const errors = await open(page); const [bad, built] = await page.evaluate(([part, parts]) => { const m = (window as any).__mitti, out: string[] = []; let n = 0;
-    m.countries.forEach(({ code }: { code: string }, i: number) => { if (i % parts! !== part) return; for (const kind of ['village', 'town', 'city']) { const p = m.makePlace(kind, code); n++; if (!p.free(0, 14, .3) || p.boxes.some((b: any) => !Number.isFinite(b.hx + b.hz + b.h)) || p.people.some((q: any) => { const [a, b] = q.line ?? [[q.x, q.z], [q.x, q.z]]; for (let t = 0; t <= 1; t += q.line ? .05 : 2) { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, v = { x, y: 0, z }; p.collide(v); if (Math.hypot(v.x - x, v.z - z) > .2) return true; } return false; })) out.push(kind + code); p.dispose(); } }); return [out, n] as const; }, [part, PARTS]);
+    m.countries.forEach(({ code }: { code: string }, i: number) => { if (i % parts! !== part) return; for (const kind of ['village', 'town', 'city']) { const p = m.makePlace(kind, code, [{ shape: 'box', x: 0, y: 0, z: 0, w: 3.6, h: 2, d: 2, turn: 0, color: '#ffffff' }]); n++; if (!p.guide || !p.free(0, 14, .3) || p.boxes.some((b: any) => !Number.isFinite(b.hx + b.hz + b.h)) || p.people.some((q: any) => { const [a, b] = q.line ?? [[q.x, q.z], [q.x, q.z]]; for (let t = 0; t <= 1; t += q.line ? .05 : 2) { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, v = { x, y: 0, z }; p.collide(v); if (Math.hypot(v.x - x, v.z - z) > .2) return true; } return false; })) out.push(kind + code); p.dispose(); } }); return [out, n] as const; }, [part, PARTS]);
   expect(bad).toEqual([]); expect(built).toBeGreaterThan(80); expect(errors).toEqual([]);
 });
 

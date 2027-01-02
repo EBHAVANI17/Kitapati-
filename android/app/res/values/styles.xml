@@ -1,1 +1,1 @@
-<resources><style name="Game" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/clay</item><item name="android:windowFullscreen">true</item></style><color name="clay">#2a120a</color></resources>
+<resources><style name="Game" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/cream</item><item name="android:windowFullscreen">true</item></style><color name="cream">#fbf3e3</color></resources>

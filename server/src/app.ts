@@ -22,7 +22,7 @@ import auth from './plugins/auth';
 import { routes } from './routes';
 import { VillageRoom } from './village/room';
 
-export const VERSION = '4.0.0';
+export const VERSION = '4.1.0';
 
 /** Puts the API, the live village and (optionally) the game itself behind one address. */
 export async function buildApp(config: Config, store: Store, brain: Brain | null = config.ANTHROPIC_API_KEY ? claude(config) : null) {

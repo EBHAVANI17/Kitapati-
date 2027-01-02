@@ -5,14 +5,14 @@
 Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of childhood in an Indian village. Follow the story from the morning well to grandmother's night tale, or simply wander and choose your own games. Or step out into the wide world: a village, a town or a hi-tech city in any country, with a friend who listens, answers aloud and makes wishes appear. The game works offline, and has an optional online village where friends can meet and talk.
 
 <p>
-<img src="docs/images/meet.jpg" width="260" alt="A girl in a green blouse and red skirt in the village courtyard, with a friend waving behind her">
-<img src="docs/images/voice.jpg" width="260" alt="Children in front of a tiled house, with the microphone button switched on">
+<img src="docs/images/meet.jpg" width="260" alt="The opening screen: a girl waves from her courtyard above a cream and brown menu">
+<img src="docs/images/people.jpg" width="260" alt="A storyteller in Ghana beside a bamboo bicycle, under New Year bunting">
 </p>
 <p>
 <img src="docs/images/world-village.jpg" width="195" alt="A village in Japan with a pagoda, a fruit stall and New Year bunting">
 <img src="docs/images/world-town.jpg" width="195" alt="A town square in France with a clock tower and a fountain">
-<img src="docs/images/world-city.jpg" width="195" alt="A hi-tech city in the Emirates at night with a glowing globe">
-<img src="docs/images/world-talk.jpg" width="195" alt="The talking friend answering a wish for a rocket, which stands in the square">
+<img src="docs/images/world-city.jpg" width="195" alt="A hi-tech city in the Emirates with a glowing globe">
+<img src="docs/images/world-people.jpg" width="195" alt="The list of inspiring people, each with a button to visit">
 </p>
 
 ## What you can do
@@ -35,6 +35,7 @@ Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of ch
 | Free play | Mango thieves | Catch the falling mangoes |
 | Free play | Swing | Swing higher and higher |
 | Free play | Explore the world | Visit a village, town or city in any country, by day or night, in sun, rain or snow |
+| Free play | Meet people who inspire | Visit the workplace of a real inventor, farmer, teacher, doctor or engineer and hear their story |
 | Free play | Talk with Mitti | Say a wish aloud; the friend answers and does it |
 | Online | Village with friends | Up to eight children walk, wave and talk together |
 
@@ -50,7 +51,8 @@ Kitapati is the home of *Mitti*, a 3D game for phones about one golden day of ch
 | | |
 |---|---|
 | **Places** | Village, town and hi-tech city in every country, in thirteen building styles with local trees, landmarks, climate and greeting |
-| **Calendar** | Starts on 1 January 2027 and then follows the real date, with no end; New Year, Diwali, Holi, Eid, Lunar New Year, Christmas and other festivals bring out the bunting |
+| **Calendar** | Starts on 1 January 2027 and then follows the real date, with no end. Every day is a celebration with bunting and fireworks: a festival of the country, a world day, or a day of thanks for someone's work |
+| **People who inspire** | Eighteen true stories of people whose work matters more than their fame, nine from India and nine from around the world, told aloud in the eight languages ([who they are, and sources](docs/PEOPLE.md)) |
 | **Talking, offline** | Simple wishes in 20 languages: English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Marathi, Urdu, Spanish, French, Portuguese, German, Russian, Arabic, Chinese, Japanese, Korean, Indonesian and Swahili |
 | **Talking, online** | Free conversation in the languages that the phone's speech service and the AI model know, when the server has a Claude API key |
 | **Menus** | The eight languages above; names of countries, languages and dates appear in the chosen language wherever the phone knows it |
@@ -100,7 +102,7 @@ Needs Node 22 or newer. Development needs no database: the server runs PostgreSQ
 | Folder | What it holds |
 |---|---|
 | `web/` | The game. `src/ui` screens, `src/engine` village and story, `src/physics` seven stones, `src/online` cloud save, scores, live village, voice |
-| `web/src/world`, `web/src/companion` | Countries, calendar and offline phrases; listening, speaking and carrying out wishes |
+| `web/src/world`, `web/src/companion` | Countries, calendar, celebrations, inspiring people and offline phrases; listening, speaking and carrying out wishes |
 | `server/` | The API and live village. `src/modules` rules and queries, `src/routes.ts` addresses, `src/village` live rooms, `drizzle/` migrations |
 | `shared/` | Data shapes, limits and merge rules used by both |
 | `android/`, `blender/`, `tools/` | Android app, models, asset scripts |

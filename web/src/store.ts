@@ -48,12 +48,14 @@ export interface UIState {
   /** The language used for talking, for the gate signs and for place names. */
   tongue: string;
   companion: boolean;
+  /** The inspiring people whose story the child has heard. */
+  met: string[];
 }
 
 export const useUI = create<UIState>()(() => ({
   phase: 'loading', progress: 0, failed: false, region: 'andhra', lang: 'te', who: 'girl', canResume: false, hud: false,
   task: '', taskCount: '', action: null, controls: 'all', toast: null, talk: null, advance: null, skip: null,
-  marigolds: 0, best: 0, muted: false, paused: false, free: false, hour: '0', album: false, physics: false, online: false, together: false, children: 0, voiceReady: false, voice: 'off', speaking: false, place: null, exploring: false, tongue: 'en', companion: false,
+  marigolds: 0, best: 0, muted: false, paused: false, free: false, hour: '0', album: false, physics: false, online: false, together: false, children: 0, voiceReady: false, voice: 'off', speaking: false, place: null, exploring: false, tongue: 'en', companion: false, met: [],
 }));
 
 export const ui = () => useUI.getState();

@@ -7,7 +7,7 @@ import { MODELS } from '../../src/world/models';
 
 describe('the calendar', () => {
   it('opens on 1 January 2027 and then keeps real time', () => { expect(dayNumber(worldDate(new Date(2026, 11, 30)))).toBe(1); expect(dayNumber(worldDate(new Date(2027, 0, 2, 9)))).toBe(2); expect(dayNumber(new Date(2030, 0, 1))).toBe(1097); });
-  it('goes from morning to night', () => { const h = (n: number) => hourOf(new Date(2027, 0, 1, n)); expect(h(6)).toBe(0); expect(h(13)).toBeGreaterThan(1); expect(h(22)).toBe(3); for (let i = 6; i < 20; i++) expect(h(i + 1)).toBeGreaterThanOrEqual(h(i)); });
+  it('always opens a place in daylight', () => { for (let i = 0; i < 24; i++) { const h = hourOf(new Date(2027, 0, 1, i)); expect(h).toBeGreaterThan(0); expect(h).toBeLessThan(1.5); } expect(hourOf(new Date(2027, 0, 1, 15))).toBeGreaterThan(hourOf(new Date(2027, 0, 1, 8))); });
   it('knows the moving festivals', () => {
     for (const [y, d] of [[2021, '11-04'], [2022, '10-24'], [2023, '11-12'], [2025, '10-20'], [2026, '11-08'], [2027, '10-29']] as const) expect(diwali(y), String(y)).toBe(d);
     for (const [y, d] of [[2024, '03-25'], [2025, '03-14'], [2027, '03-22']] as const) expect(holi(y), String(y)).toBe(d);

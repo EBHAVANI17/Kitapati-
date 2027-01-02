@@ -1,9 +1,9 @@
 import type { Part, THINGS } from '@mitti/shared';
 
 /** The things the friend can bring, made of the same simple solids that the online friend builds with. */
-type Row = [shape: Part['shape'], x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn?: number];
-const make = (rows: Row[]): Part[] => rows.map(([shape, x, y, z, w, h, d, color, turn = 0]) => ({ shape, x, y, z, w, h, d, color, turn }));
-const wheels = (xs: number[], z: number, s: number, color = '#22252b'): Row[] => xs.flatMap(x => [-z, z].map(q => ['ring', x, 0, q, s, s, .3, color, 0] as Row));
+export type Row = [shape: Part['shape'], x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn?: number];
+export const make = (rows: Row[]): Part[] => rows.map(([shape, x, y, z, w, h, d, color, turn = 0]) => ({ shape, x, y, z, w, h, d, color, turn }));
+export const wheels = (xs: number[], z: number, s: number, color = '#22252b'): Row[] => xs.flatMap(x => [-z, z].map(q => ['ring', x, 0, q, s, s, .3, color, 0] as Row));
 export const MODELS: Record<Exclude<typeof THINGS[number], 'fireworks'>, Part[]> = {
   car: make([['box', 0, .32, 0, 3.4, .55, 1.6, '#e0392b'], ['box', -.15, .87, 0, 1.8, .55, 1.4, '#bfe3f2'], ['box', -.15, 1.4, 0, 1.9, .1, 1.5, '#e0392b'], ['ball', 1.68, .5, .5, .2, .24, .3, '#fff2b0'], ['ball', 1.68, .5, -.5, .2, .24, .3, '#fff2b0'], ['box', 1.7, .3, 0, .16, .16, 1.5, '#d9dde2'], ...wheels([-1.05, 1.05], .82, .72)]),
   train: make([['box', -.6, .55, 0, 3.6, .3, 1.5, '#22252b'], ['box', .55, .85, 0, 1.9, 1, 1.1, '#1f8a5b'], ['ball', 1.5, .85, 0, .5, 1, 1.1, '#17694a'], ['box', -1.4, .85, 0, 1.5, 1.7, 1.5, '#e0392b'], ['box', -1.4, 2.55, 0, 1.8, .14, 1.8, '#f7a81b'], ['box', -1.4, 1.6, 0, 1, .6, 1.54, '#bfe3f2'], ['tube', 1, 1.85, 0, .3, .7, .3, '#22252b'], ['cone', 1, 2.4, 0, .6, .3, .6, '#f7a81b'], ['dome', .2, 1.85, 0, .4, .3, .4, '#f7a81b'], ...wheels([-1.8, -.7, .3, 1.1], .72, .8, '#b3262a')]),

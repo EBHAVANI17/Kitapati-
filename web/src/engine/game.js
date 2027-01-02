@@ -11,10 +11,10 @@ import { Place, START } from './place.js';
 import { Things } from './things.js';
 import { MODELS } from '../world/models';
 import { COUNTRIES, country, countryName, snowy } from '../world/countries';
-import { festival, hourOf, worldDate } from '../world/calendar';
+import { dayNumber, hourOf, worldDate } from '../world/calendar';
 import { greeting } from '../world/styles';
 import { w } from '../world/words';
-import { speak } from '../companion/speech';
+import { speak, hush as stopSpeaking } from '../companion/speech';
 import { REGIONS } from './regions.js';
 import * as L from './layout.js';
 import { t, setLang, lang, personName } from './i18n.js';
@@ -132,7 +132,7 @@ async function runFrom(i) {
 }
 async function roam() {
   const my = S.run = Symbol(); S.free = true; S.stage = 99; S.target = null; seatGranny();
-  while (S.run === my) { let q; const idle = () => S.place ? S.place.title() : 't_free'; setTask(S.taskKey = idle(), S.taskN = ''); await until(() => { if (S.busy || S.side) return false; q = nearby(); setAct(q ? q.act : null); setTask(q && q.task ? q.task : idle()); if (q && input.act) { input.act = false; return true; } input.act = false; }); setAct(null); await q.run(); }
+  while (S.run === my) { let q; const idle = () => S.place ? S.place.title() : 't_free'; setTask(S.taskKey = idle(), S.taskN = ''); await until(dt => { if (S.place) { S.target = S.busy ? null : S.place.goal(); if ((S.place.sparkle -= dt) < 0) { S.place.sparkle = 40; S.things.fireworks(S.player.pos, 2); } } if (S.busy || S.side) return false; q = nearby(); setAct(q ? q.act : null); setTask(q && q.task ? q.task : idle()); if (q && input.act) { input.act = false; return true; } input.act = false; }); setAct(null); await q.run(); }
 }
 function finish() { S.run = null; store.set('save', null); S.mode = 'end'; setUI({ phase: 'end', hud: false, best: S.best, marigolds: S.gold.size }); }
 
@@ -175,19 +175,28 @@ export const chooseTongue = tag => { S.tongue = tag; store.set('tongue', tag); s
 /** The language of talking follows the language of the screens until the child picks another. */
 export const followTongue = () => { if (!S.tongue) setUI({ tongue: lang() }); };
 /** Goes to a village, a town or a city in any country, from the title or from free play. */
-export async function travel(kind, code) {
+export async function travel(kind, code, guest) {
   const c = country(code); if (!c || S.mode === 'fly' || S.travelling || S.side || S.tick || S.aimOn || ui().physics || S.mode === 'play' && !S.free) return false; S.travelling = true; live.leave?.(); startAudio(); store.set('place', { kind, country: code }); setUI({ exploring: false }); unpause(); const first = S.mode !== 'play';
+  let days, folks; try { [days, folks] = await Promise.all([import('../world/days'), import('../world/people')]); } catch (e) { S.travelling = false; throw e; }
   S.busy = true; S.moves = null; play('whoosh'); if (!first) await fade(1); else post.u.fade.value = 1;
-  const now = worldDate(), party = festival(now, code), who = S.friends.find(f => f.following) || S.friends[1]; S.things.clear(); S.things.lying = snowy(c, now) ? .85 : 0; S.things.snowTo = 0; const old = world, dog = S.dog; dog.obj.removeFromParent(); const mate = who ? { kind: who.kind, name: who.name, look: S.region[who.kind === 'girl' ? 'girl' : 'boy'] } : S.mate; S.mate = mate; old.dispose(); S.actors = []; S.follow = []; S.trail = null; S.folk = null; S.friends = []; S.target = null;
-  const p = world = new Place(scene, geo, c, kind, S.hq, party); makePlayer(); S.player.pos.set(START.x, 0, START.z); S.player.ry = Math.PI; world.group.add(dog.obj); dog.pos.set(-1.4, 0, START.z + .6);
+  const now = worldDate(), party = days.celebration(now, code, lang()), person = folks.PEOPLE.find(p => p.id === guest) || folks.personOf(dayNumber(now), code), who = S.friends.find(f => f.following) || S.friends[1]; S.things.clear(); S.things.lying = snowy(c, now) ? .85 : 0; S.things.snowTo = 0; const old = world, dog = S.dog; dog.obj.removeFromParent(); const mate = who ? { kind: who.kind, name: who.name, look: S.region[who.kind === 'girl' ? 'girl' : 'boy'] } : S.mate; S.mate = mate; old.dispose(); S.actors = []; S.follow = []; S.trail = null; S.folk = null; S.friends = []; S.target = null;
+  const p = world = new Place(scene, geo, c, kind, S.hq, true, person.parts); makePlayer(); S.player.pos.set(START.x, 0, START.z); S.player.ry = Math.PI; world.group.add(dog.obj); dog.pos.set(-1.4, 0, START.z + .6);
   const f = addActor(mate.kind, { ...mate.look, top: 0xe8a13a }, 1.3, START.z + .4, Math.PI, { skin: 0xc9966f, scale: .96, hide: mate.kind === 'girl' ? mate.look.hide : [1, 2, 3] }); f.name = mate.name; S.friends = [f]; join(f); S.friend = f;
   const locals = p.people.map(q => { const a = addActor(q.kind, q.look, q.x, q.z, q.ry, q.opt); a.ry = q.ry; if (q.line) p.walks.push({ a, line: q.line, leg: 1, rest: 0 }); return a; });
+  const teller = locals[p.people.indexOf(p.guide)]; let heard = false; if (party.big) for (const [i, a] of locals.entries()) if (!p.people[i].line && a !== teller && i % 2) a.pose = 'dance';
   S.place = {
     kind, code, title: () => `${countryName(code, ui().tongue)} · ${new Intl.DateTimeFormat(ui().tongue, { day: 'numeric', month: 'long', year: 'numeric' }).format(worldDate())}`,
-    near: at => { const a = locals.find(o => Math.hypot(o.pos.x - at.x, o.pos.z - at.z) < 1.7); return a ? { act: 'a_talk', run: async () => { a.busy = true; const ry = a.ry; void speak(greeting(c.lang), c.lang); await dialog(a, [greeting(c.lang)], countryName(code, ui().tongue)); a.busy = false; a.ry = ry; a.pose = 'wave'; void wait(1.6).then(() => { a.pose = 'idle'; }); } } : null; },
+    person: person.id, goal: () => teller && !heard ? { x: teller.pos.x, z: teller.pos.z, y: 2.3 } : null, sparkle: 30,
+    near: at => { if (teller && Math.hypot(teller.pos.x - at.x, teller.pos.z - at.z) < 2) return { act: 'a_talk', run: async () => { heard = true; await meet(folks, person, teller); } }; const a = locals.find(o => Math.hypot(o.pos.x - at.x, o.pos.z - at.z) < 1.7); return a ? { act: 'a_talk', run: async () => { a.busy = true; const ry = a.ry; void speak(greeting(c.lang), c.lang); await dialog(a, [greeting(c.lang)], countryName(code, ui().tongue)); a.busy = false; a.ry = ry; a.pose = 'wave'; void wait(1.6).then(() => { a.pose = 'idle'; }); } } : null; },
   };
   S.free = true; S.stage = 99; S.yaw = 0; S.pitch = .2; S.cam = null; S.cut = true; S.dogStay = false; S.vy = 0; S.mode = 'play'; S.rain.clear(sky, null, 0); S.hour = S.hourTo = hourOf(now); sky.set(S.hour, world.water.material); setNight(G.uNight.value); setStyle(c.style); resize(); setUI({ phase: 'play', hud: true, free: true, place: { kind, country: code }, hour: '' });
-  if (first) { S.run = null; } S.jobs = []; setUI({ talk: null, advance: null }); setTask(''); S.busy = false; void roam(); await fade(0); S.travelling = false; toast(countryName(code, ui().tongue), 2600); if (party) { S.things.fireworks(S.player.pos, 8); setTimeout(() => { if (S.place?.code === code) toast(party, 3000, true); }, 2800); } return true;
+  if (first) { S.run = null; } S.jobs = []; setUI({ talk: null, advance: null }); setTask(''); S.busy = false; void roam(); await fade(0); S.travelling = false; toast(countryName(code, ui().tongue), 2600); S.things.fireworks(S.player.pos, party.big ? 9 : 4); setTimeout(() => { if (S.place?.code === code) toast(party.name, 3600, true); }, 2800); return true;
+}
+/** A neighbour tells the story of the person who works here, on the screen and aloud. */
+async function meet(folks, person, teller) {
+  const s = folks.story(person.id, lang()), who = folks.label('teller', s.lang), here = S.place;
+  for (const line of s.lines) { void speak(line, s.lang); await dialog(teller, [line], who); if (S.place !== here) return; } stopSpeaking();
+  const met = new Set(store.get('met') || []); met.add(person.id); store.set('met', [...met]); setUI({ met: [...met] }); play('win'); fx.confetti(teller.headPos(tmp2), 50); if (S.friend) S.friend.cheer = 1.4; toast(`${s.name} · ${met.size}/${folks.PEOPLE.length}`, 3200, true);
 }
 const TIME = { morning: 0, afternoon: 1.2, evening: 2.1, night: 3 };
 let still; const move = (pose, s) => { clearTimeout(still); S.moves = null; const P = S.player, all = () => [P, ...S.follow]; for (const a of all()) a.pose = 'idle'; if (!pose) return; let left = s; S.moves = dt => { left -= dt; const stop = left <= 0 || P.speed > .6 && pose !== 'run' || S.busy || S.mode !== 'play'; if (pose === 'jump') { if (!P.air && Math.random() < dt * 5) input.jump = true; } else if (pose !== 'run') for (const a of all()) a.pose = pose === 'sit' && a !== P ? 'idle' : pose; if (stop) { S.moves = null; input.run = 0; for (const a of all()) a.pose = 'idle'; } else input.run = pose === 'run' ? 1 : 0; }; };
@@ -282,6 +291,6 @@ export async function boot(h) {
   initInput(r.domElement); buildWorld(R0.id); quality(); setVolumes(...(store.get('vol') || [1, 1])); if (store.get('mute')) setMuted(true);
   S.mode = 'title'; titlePose(); cp.set(.6, 1.2, 3.2); ct.set(0, .5, 0); r.compile(scene, cam); last = performance.now(); setUI({ phase: 'title', canResume: (store.get('save')?.stage || 0) > 0 });
   addEventListener('keydown', e => { if (e.key === 'Escape') back(); }); window.mittiBack = back;
-  window.__mitti = { countries: COUNTRIES, makePlace: (k, c) => new Place(scene, geo, country(c), k, true, 'New Year'), act, explore: openExplore, ui, live, physics,  S, world: () => world, info: () => r.info, input, begin, STAGES, cam, sky, visitors, rec: () => store.get('rec'), nearby };
+  window.__mitti = { countries: COUNTRIES, makePlace: (k, c, parts) => new Place(scene, geo, country(c), k, true, true, parts), act, explore: openExplore, ui, live, physics,  S, world: () => world, info: () => r.info, input, begin, STAGES, cam, sky, visitors, rec: () => store.get('rec'), nearby };
   document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden && !DBG.fixed) pause(); });
 }
