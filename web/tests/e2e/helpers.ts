@@ -9,7 +9,7 @@ export async function open(page: Page, saved: Record<string, unknown> = {}) {
     (window as any).MITTI_DEBUG = { q: 0, fixed: 1, speed: 1, norender: +(localStorage.getItem("norender") ?? 4) };
     if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); for (const k in s) localStorage.setItem('mitti.' + k, JSON.stringify(s[k])); }
   }, { set: { region: 'andhra', lang: 'en', who: 'girl' }, ...saved });
-  await page.goto('/'); await expect(page.locator('#play')).toBeVisible({ timeout: 45_000 }); return errors;
+  await page.goto('/'); await expect(page.locator('#play')).toBeVisible({ timeout: process.env.CI ? 120_000 : 45_000 }); return errors;
 }
 /** Waits for something inside the game. Asked from outside the page, because its security policy rightly forbids eval. */
-export const game = (page: Page, expression: string, timeout = 60_000) => expect.poll(() => page.evaluate(`!!(${expression})`), { timeout, intervals: [60], message: expression }).toBe(true);
+export const game = (page: Page, expression: string, timeout = process.env.CI ? 200_000 : 60_000) => expect.poll(() => page.evaluate(`!!(${expression})`), { timeout, intervals: [60], message: expression }).toBe(true);

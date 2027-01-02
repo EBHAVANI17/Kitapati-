@@ -6,7 +6,7 @@ permissions: { contents: read }
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17-alpine
@@ -24,8 +24,21 @@ jobs:
         run: npm test -w server
         env: { TEST_DATABASE_URL: 'postgres://postgres:test@localhost:5432/mitti_test' }
       - run: npm audit --audit-level=high
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { tests: [online, village, 'world -g "every country"', 'world --grep-invert "every country"'] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - run: npx playwright test ${{ matrix.tests }}
+        working-directory: web
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 20
